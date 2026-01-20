@@ -9,6 +9,7 @@ Welcome to the official documentation for **RubyLLM::Agents**, a production-read
 - **[Installation](Installation)** - Detailed installation steps
 - **[Configuration](Configuration)** - Configure the initializer
 - **[First Agent](First-Agent)** - Build your first AI agent
+- **[Generators](Generators)** - Scaffold agents, embedders, and more
 
 ### Core Concepts
 - **[Agent DSL](Agent-DSL)** - Declarative agent configuration
@@ -20,9 +21,16 @@ Welcome to the official documentation for **RubyLLM::Agents**, a production-read
 ### Features
 - **[Tools](Tools)** - Enable agents to call external functions
 - **[Streaming](Streaming)** - Real-time response streaming
+- **[Thinking](Thinking)** - Extended reasoning and chain-of-thought
 - **[Attachments](Attachments)** - Vision and multimodal support
 - **[Caching](Caching)** - Response caching with TTL
 - **[Execution Tracking](Execution-Tracking)** - Automatic logging and analytics
+
+### Specialized Capabilities
+- **[Embeddings](Embeddings)** - Text-to-vector embeddings
+- **[Moderation](Moderation)** - Content safety filtering
+- **[Audio](Audio)** - Transcription (speech-to-text) and TTS (text-to-speech)
+- **[Image Generation](Image-Generation)** - Text-to-image generation
 
 ### Production Features
 
@@ -38,6 +46,9 @@ Welcome to the official documentation for **RubyLLM::Agents**, a production-read
 - **[Parallel Workflows](Parallel-Workflows)** - Concurrent execution
 - **[Router Workflows](Router-Workflows)** - Conditional dispatch
 
+#### Concurrency
+- **[Async/Fiber](Async-Fiber)** - Fiber-based concurrent execution with rate limiting
+
 #### Governance
 - **[Budget Controls](Budget-Controls)** - Spending limits
 - **[Multi-Tenancy](Multi-Tenancy)** - Per-tenant isolation and budgets
@@ -50,11 +61,13 @@ Welcome to the official documentation for **RubyLLM::Agents**, a production-read
 
 ### Operations
 - **[Dashboard](Dashboard)** - Monitoring UI guide
-- **[Production Deployment](Production-Deployment)** - Best practices
+- **[Database Queries](Database-Queries)** - Execution model queries and analytics
+- **[Production Deployment](Production-Deployment)** - Deployment guide
 - **[Background Jobs](Background-Jobs)** - Async logging
 - **[Troubleshooting](Troubleshooting)** - Common issues
 
 ### Reference
+- **[Best Practices](Best-Practices)** - Production guidelines
 - **[API Reference](API-Reference)** - Class documentation
 - **[Examples](Examples)** - Real-world use cases
 - **[FAQ](FAQ)** - Common questions
