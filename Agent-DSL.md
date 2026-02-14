@@ -2,6 +2,49 @@
 
 The Agent DSL provides a clean, declarative way to configure your AI agents.
 
+## Simplified DSL (Recommended)
+
+The simplified DSL puts prompts front and center - the heart of any agent:
+
+```ruby
+class SearchAgent < ApplicationAgent
+  model "gpt-4o"
+
+  system "You are a helpful search assistant. Be concise."
+  prompt "Search for: {query} (limit: {limit})"
+
+  param :limit, default: 10  # Override auto-detected param with default
+
+  returns do
+    array :results do
+      string :title
+      string :url
+      string :snippet
+    end
+  end
+
+  on_failure do
+    retries times: 3, backoff: :exponential
+    fallback to: "gpt-4o-mini"
+    circuit_breaker after: 5, cooldown: 5.minutes
+  end
+
+  cache for: 1.hour
+
+  before { |ctx| validate_query!(ctx.params[:query]) }
+  after { |ctx, result| log_search(result) }
+end
+```
+
+### Key Features
+
+- **`prompt`** - Define user prompt with `{placeholder}` syntax (auto-registers required params)
+- **`system`** - System instructions
+- **`returns`** - Structured output schema (alias for `schema`)
+- **`on_failure`** - Error handling configuration (alias for `reliability`)
+- **`cache for:, key:`** - Caching with cleaner syntax
+- **`before`/`after`** - Simplified callbacks (block-only)
+
 ## Class-Level Configuration
 
 ### model
@@ -9,12 +52,10 @@ The Agent DSL provides a clean, declarative way to configure your AI agents.
 Set the LLM model for the agent:
 
 ```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    model "gpt-4o"                    # OpenAI GPT-4
-    # model "claude-3-5-sonnet"       # Anthropic Claude
-    # model "gemini-2.0-flash"        # Google Gemini (default)
-  end
+class MyAgent < ApplicationAgent
+  model "gpt-4o"                    # OpenAI GPT-4
+  # model "claude-3-5-sonnet"       # Anthropic Claude
+  # model "gemini-2.0-flash"        # Google Gemini (default)
 end
 ```
 
@@ -26,22 +67,95 @@ end
 | Anthropic | `claude-3-5-sonnet`, `claude-3-opus`, `claude-3-haiku` |
 | Google | `gemini-2.0-flash`, `gemini-1.5-pro`, `gemini-1.5-flash` |
 
+### prompt (Simplified DSL)
+
+Define the user prompt with automatic parameter detection:
+
+```ruby
+class SearchAgent < ApplicationAgent
+  # Parameters {query} and {category} are auto-registered as required
+  prompt "Search for {query} in {category}"
+end
+```
+
+Override auto-detected parameters with defaults:
+
+```ruby
+class SearchAgent < ApplicationAgent
+  prompt "Search for {query} in {category} (limit: {limit})"
+
+  param :limit, default: 10  # Now optional with default
+end
+```
+
+For dynamic prompts, use a block:
+
+```ruby
+class SummarizerAgent < ApplicationAgent
+  param :text
+  param :language, default: "english"
+
+  prompt do
+    base = "Summarize the following"
+    base += " in #{language}" if language != "english"
+    "#{base}: #{text}"
+  end
+end
+```
+
+### system (Simplified DSL)
+
+Define system instructions:
+
+```ruby
+class MyAgent < ApplicationAgent
+  system "You are a helpful assistant. Be concise and accurate."
+end
+```
+
+For dynamic system prompts:
+
+```ruby
+class MyAgent < ApplicationAgent
+  param :user_role, default: "user"
+
+  system do
+    "You are helping a #{user_role}. Adjust your response accordingly."
+  end
+end
+```
+
+### returns (Simplified DSL)
+
+Define structured output (alias for `schema`):
+
+```ruby
+class AnalysisAgent < ApplicationAgent
+  prompt "Analyze: {data}"
+
+  returns do
+    string :summary, description: "A brief summary"
+    array :insights, of: :string, description: "Key insights"
+    number :confidence, description: "Confidence score 0-1"
+    boolean :needs_review, description: "Whether human review is needed"
+  end
+end
+```
+
 ### description
 
 Document what your agent does (displayed in dashboard and introspection):
 
 ```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    description "Extracts search intent and filters from user queries"
-  end
+class MyAgent < ApplicationAgent
+  description "Extracts search intent and filters from user queries"
 end
 ```
 
 Access programmatically:
 
 ```ruby
-LLM::MyAgent.description  # => "Extracts search intent and filters from user queries"
+MyAgent.description  # => "Extracts search intent and filters from user queries"
 ```
 
 ### temperature
@@ -49,24 +163,10 @@ LLM::MyAgent.description  # => "Extracts search intent and filters from user que
 Control response randomness (0.0 = deterministic, 2.0 = very random):
 
 ```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    temperature 0.0   # Deterministic, best for classification
-    # temperature 0.7 # Balanced, good for general use
-    # temperature 1.0 # Creative, good for brainstorming
-  end
-end
-```
-
-### version
-
-Version string for cache invalidation:
-
-```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    version "2.0"  # Changing this invalidates cached responses
-  end
+class MyAgent < ApplicationAgent
+  temperature 0.0   # Deterministic, best for classification
+  # temperature 0.7 # Balanced, good for general use
+  # temperature 1.0 # Creative, good for brainstorming
 end
 ```
 
@@ -75,37 +175,30 @@ end
 Maximum time for a single request (in seconds):
 
 ```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    timeout 60     # Default
-    # timeout 120  # For slow/complex prompts
-  end
+class MyAgent < ApplicationAgent
+  timeout 60     # Default
+  # timeout 120  # For slow/complex prompts
 end
 ```
 
-### cache_for (Preferred)
+### cache (Simplified DSL)
 
-Enable response caching with TTL:
+Enable response caching with cleaner syntax:
 
 ```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    cache_for 1.hour     # Cache for 1 hour
-    # cache_for 30.minutes
-    # cache_for 1.day
-  end
+class MyAgent < ApplicationAgent
+  cache for: 1.hour                          # Cache for 1 hour
+  cache for: 30.minutes, key: [:query]       # With explicit cache key params
 end
 ```
 
-### cache (Deprecated)
-
-> **Deprecated:** Use `cache_for` instead. This method still works but may be removed in a future version.
+### cache_for (Alternative)
 
 ```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    cache 1.hour  # Deprecated - use cache_for instead
-  end
+class MyAgent < ApplicationAgent
+  cache_for 1.hour     # Cache for 1 hour
+  # cache_for 30.minutes
+  # cache_for 1.day
 end
 ```
 
@@ -114,10 +207,16 @@ end
 Enable real-time response streaming:
 
 ```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    streaming true
-  end
+class MyAgent < ApplicationAgent
+  streaming true
+end
+```
+
+Or use `.stream()` at call time (preferred):
+
+```ruby
+MyAgent.stream(query: "Hello") do |chunk|
+  print chunk.content
 end
 ```
 
@@ -128,11 +227,9 @@ See [Streaming](Streaming) for details.
 Enable extended thinking/reasoning for supported models:
 
 ```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    model "claude-opus-4-5-20250514"
-    thinking effort: :high, budget: 10000
-  end
+class MyAgent < ApplicationAgent
+  model "claude-opus-4-5-20250514"
+  thinking effort: :high, budget: 10000
 end
 ```
 
@@ -143,15 +240,15 @@ end
 **Runtime override:**
 ```ruby
 # Override at call time
-LLM::MyAgent.call(query: "Complex problem", thinking: { effort: :high, budget: 15000 })
+MyAgent.call(query: "Complex problem", thinking: { effort: :high, budget: 15000 })
 
 # Disable for simple questions
-LLM::MyAgent.call(query: "Quick question", thinking: false)
+MyAgent.call(query: "Quick question", thinking: false)
 ```
 
 **Access thinking data:**
 ```ruby
-result = LLM::MyAgent.call(query: "Solve this...")
+result = MyAgent.call(query: "Solve this...")
 result.thinking_text   # The reasoning process
 result.has_thinking?   # Whether thinking was used
 result.thinking_tokens # Tokens used for thinking
@@ -164,24 +261,20 @@ See [Thinking](Thinking) for details on supported providers and best practices.
 Register tools for the agent to use:
 
 ```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    tools [SearchTool, CalculatorTool, WeatherTool]
-  end
+class MyAgent < ApplicationAgent
+  tools [SearchTool, CalculatorTool, WeatherTool]
 end
 ```
 
 For dynamic tool selection based on runtime context, override as an instance method:
 
 ```ruby
-module LLM
-  class SmartAgent < ApplicationAgent
-    param :user_role
+class SmartAgent < ApplicationAgent
+  param :user_role
 
-    def tools
-      base = [SearchTool, InfoTool]
-      user_role == "admin" ? base + [AdminTool] : base
-    end
+  def tools
+    base = [SearchTool, InfoTool]
+    user_role == "admin" ? base + [AdminTool] : base
   end
 end
 ```
@@ -195,25 +288,25 @@ See [Tools](Tools) for details.
 Define agent parameters:
 
 ```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    # Required parameter - raises ArgumentError if missing
-    param :query, required: true
+class MyAgent < ApplicationAgent
+  # Required parameter - raises ArgumentError if missing
+  param :query, required: true
 
-    # Optional parameter with default
-    param :limit, default: 10
+  # Optional parameter with default
+  param :limit, default: 10
 
-    # Optional parameter without default (nil)
-    param :filters
+  # Optional parameter without default (nil)
+  param :filters
 
-    # Parameter with type validation (v0.4.0+)
-    param :count, type: :integer, required: true
-    param :tags, type: :array, default: []
-    param :options, type: :hash
-    param :enabled, type: :boolean, default: true
-  end
+  # Parameter with type validation (v0.4.0+)
+  param :count, type: :integer, required: true
+  param :tags, type: :array, default: []
+  param :options, type: :hash
+  param :enabled, type: :boolean, default: true
 end
 ```
+
+**Auto-detected parameters:** When using the `prompt` DSL with `{placeholder}` syntax, parameters are automatically registered as required unless you explicitly define them with `param`.
 
 **Supported Types:**
 
@@ -238,91 +331,116 @@ See [Parameters](Parameters) for details.
 
 ## Reliability Configuration
 
-### retries
+### on_failure (Simplified DSL)
 
-Configure automatic retry behavior:
+Group all error handling in one block with intuitive syntax:
 
 ```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    retries max: 3                              # Max 3 retries
-    retries max: 3, backoff: :exponential       # With exponential backoff
-    retries max: 3, backoff: :constant          # Fixed delay between retries
-    retries max: 3, base: 0.5, max_delay: 10.0  # Custom backoff timing
+class MyAgent < ApplicationAgent
+  model "gpt-4o"
+
+  on_failure do
+    retries times: 3, backoff: :exponential  # Retry up to 3 times
+    fallback to: ["gpt-4o-mini", "gpt-3.5-turbo"]  # Try these models next
+    timeout 30  # Total timeout for all attempts
+    circuit_breaker after: 5, cooldown: 5.minutes  # Open after 5 failures
   end
 end
 ```
 
-See [Automatic Retries](Automatic-Retries) for details.
+**Available options in `on_failure`:**
 
-### fallback_models
+| Method | Description |
+|--------|-------------|
+| `retries times:, backoff:, base:, max_delay:` | Configure retry behavior |
+| `fallback to:` | Fallback models (string or array) |
+| `timeout` | Total timeout for all attempts |
+| `circuit_breaker after:, within:, cooldown:` | Circuit breaker configuration |
+| `non_fallback_errors` | Errors that should fail immediately |
 
-Specify fallback models if primary fails:
+### reliability (Alternative)
+
+The block DSL for reliability configuration:
 
 ```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    model "gpt-4o"
+class MyAgent < ApplicationAgent
+  model "gpt-4o"
+
+  reliability do
+    retries max: 3, backoff: :exponential
     fallback_models "gpt-4o-mini", "claude-3-5-sonnet"
-  end
-end
-```
-
-See [Model Fallbacks](Model-Fallbacks) for details.
-
-### circuit_breaker
-
-Prevent cascading failures:
-
-```ruby
-module LLM
-  class MyAgent < ApplicationAgent
     circuit_breaker errors: 10, within: 60, cooldown: 300
+    total_timeout 30
   end
 end
 ```
 
-See [Circuit Breakers](Circuit-Breakers) for details.
+### Individual Methods
 
-### total_timeout
-
-Maximum time for all attempts (including retries):
+You can also configure reliability options individually:
 
 ```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    retries max: 5
-    total_timeout 30  # Abort everything after 30 seconds
-  end
+class MyAgent < ApplicationAgent
+  retries max: 3, backoff: :exponential
+  fallback_models "gpt-4o-mini", "gpt-3.5-turbo"
+  circuit_breaker errors: 10, within: 60, cooldown: 300
+  total_timeout 30
 end
 ```
 
-### reliability (Block DSL)
+See [Automatic Retries](Automatic-Retries), [Model Fallbacks](Model-Fallbacks), and [Circuit Breakers](Circuit-Breakers) for details.
 
-Group all reliability settings in a single block (v0.4.0+):
+## Callbacks
+
+### before / after (Simplified DSL)
+
+Simplified block-only callbacks:
 
 ```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    model "gpt-4o"
+class MyAgent < ApplicationAgent
+  before { |ctx| ctx.params[:timestamp] = Time.current }
+  after { |ctx, result| Analytics.track(result) }
+end
+```
 
-    reliability do
-      retries max: 3, backoff: :exponential
-      fallback_models "gpt-4o-mini", "claude-3-5-sonnet"
-      circuit_breaker errors: 10, within: 60, cooldown: 300
-      total_timeout 30
-    end
+### before_call / after_call (Full API)
+
+Register callbacks with method names or blocks:
+
+```ruby
+class MyAgent < ApplicationAgent
+  # Method name
+  before_call :validate_input
+  before_call :sanitize_pii
+
+  # Block
+  before_call { |context| context.params[:timestamp] = Time.current }
+
+  # After callbacks
+  after_call :log_response
+  after_call { |context, response| Analytics.track(context, response) }
+
+  private
+
+  def validate_input(context)
+    raise ArgumentError, "Query required" if context.params[:query].blank?
+  end
+
+  def log_response(context, response)
+    Rails.logger.info("Agent response: #{response.content.truncate(100)}")
   end
 end
 ```
 
-This is equivalent to setting each option individually but provides better organization for complex configurations.
+**Callback behavior:**
+- `before_call`: Receives pipeline context, can mutate it, raising blocks execution
+- `after_call`: Receives context and response, return value ignored
 
 ## Instance Methods to Override
 
 ### system_prompt
 
-Define the agent's role and instructions:
+Define the agent's role and instructions (alternative to `system` DSL):
 
 ```ruby
 private
@@ -337,7 +455,7 @@ end
 
 ### user_prompt
 
-Define the main request (required):
+Define the main request (alternative to `prompt` DSL):
 
 ```ruby
 def user_prompt
@@ -350,7 +468,7 @@ end
 
 ### schema
 
-Define structured output format:
+Define structured output format (alternative to `returns` DSL):
 
 ```ruby
 def schema
@@ -380,7 +498,7 @@ You can also pass messages at call-time or use the chainable `with_messages` met
 
 ```ruby
 # Call-time
-LLM::MyAgent.call(query: "Follow up", messages: [...])
+MyAgent.call(query: "Follow up", messages: [...])
 
 # Chainable
 agent.with_messages([...]).call
@@ -404,12 +522,12 @@ def process_response(response)
 end
 ```
 
-### execution_metadata
+### metadata
 
 Add custom metadata to execution logs:
 
 ```ruby
-def execution_metadata
+def metadata
   {
     user_id: user_id,
     source: source,
@@ -430,66 +548,100 @@ def cache_key_data
 end
 ```
 
-## Complete Example
+## Complete Example (Simplified DSL)
 
 ```ruby
-module LLM
-  class ContentGeneratorAgent < ApplicationAgent
-    model "gpt-4o"
-    description "Generates SEO-optimized blog articles from topics"
-    temperature 0.7
-    version "1.2"
-    timeout 90
-    cache_for 2.hours  # Use cache_for instead of cache
+class ContentGeneratorAgent < ApplicationAgent
+  model "gpt-4o"
+  description "Generates SEO-optimized blog articles from topics"
+  temperature 0.7
 
-    # Grouped reliability configuration
-    reliability do
-      retries max: 3, backoff: :exponential
-      fallback_models "gpt-4o-mini"
-      total_timeout 120
+  system <<~PROMPT
+    You are a professional content writer.
+    Write in a {tone} tone with clear structure.
+  PROMPT
+
+  prompt "Write a {word_count}-word article about: {topic}"
+
+  param :tone, default: "professional"
+  param :word_count, default: 500
+  param :user_id, required: true
+
+  returns do
+    string :title, description: "Article title"
+    string :content, description: "Full article content"
+    array :tags, of: :string, description: "Relevant tags"
+  end
+
+  on_failure do
+    retries times: 3, backoff: :exponential
+    fallback to: "gpt-4o-mini"
+    timeout 120
+  end
+
+  cache for: 2.hours
+
+  after { |ctx, result| result[:generated_at] = Time.current }
+end
+```
+
+## Complete Example (Traditional DSL)
+
+```ruby
+class ContentGeneratorAgent < ApplicationAgent
+  model "gpt-4o"
+  description "Generates SEO-optimized blog articles from topics"
+  temperature 0.7
+  timeout 90
+  cache_for 2.hours
+
+  # Grouped reliability configuration
+  reliability do
+    retries max: 3, backoff: :exponential
+    fallback_models "gpt-4o-mini"
+    total_timeout 120
+  end
+
+  param :topic, required: true
+  param :tone, default: "professional"
+  param :word_count, type: :integer, default: 500
+  param :user_id, type: :integer, required: true
+
+  private
+
+  def system_prompt
+    <<~PROMPT
+      You are a professional content writer.
+      Write in a #{tone} tone with clear structure.
+    PROMPT
+  end
+
+  def user_prompt
+    <<~PROMPT
+      Write a #{word_count}-word article about: #{topic}
+
+      Requirements:
+      - Clear introduction, body, and conclusion
+      - Use examples where relevant
+    PROMPT
+  end
+
+  def schema
+    @schema ||= RubyLLM::Schema.create do
+      string :title, description: "Article title"
+      string :content, description: "Full article content"
+      array :tags, of: :string, description: "Relevant tags"
     end
+  end
 
-    param :topic, required: true
-    param :tone, default: "professional"
-    param :word_count, type: :integer, default: 500
-    param :user_id, type: :integer, required: true
+  def process_response(response)
+    result = super(response)
+    result[:generated_at] = Time.current
+    result
+  end
 
-    private
-
-    def system_prompt
-      <<~PROMPT
-        You are a professional content writer.
-        Write in a #{tone} tone with clear structure.
-      PROMPT
-    end
-
-    def user_prompt
-      <<~PROMPT
-        Write a #{word_count}-word article about: #{topic}
-
-        Requirements:
-        - Clear introduction, body, and conclusion
-        - Use examples where relevant
-      PROMPT
-    end
-
-    def schema
-      @schema ||= RubyLLM::Schema.create do
-        string :title, description: "Article title"
-        string :content, description: "Full article content"
-        array :tags, of: :string, description: "Relevant tags"
-      end
-    end
-
-    def process_response(response)
-      result = super(response)
-      result[:generated_at] = Time.current
-      result
-    end
-
-    def execution_metadata
-      { user_id: user_id, topic: topic }
-    end
+  def metadata
+    { user_id: user_id, topic: topic }
   end
 end
 ```

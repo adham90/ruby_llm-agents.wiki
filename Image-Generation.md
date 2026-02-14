@@ -1,6 +1,6 @@
 # Image Operations
 
-Generate, analyze, edit, and transform images with templates, content policy, and cost tracking.
+Generate, analyze, edit, and transform images with templates and cost tracking.
 
 This guide covers all image-related capabilities:
 - **Image Generation** - Create images from text prompts
@@ -16,7 +16,7 @@ This guide covers all image-related capabilities:
 
 # Image Generation
 
-Generate images from text prompts with templates, content policy, and cost tracking.
+Generate images from text prompts with templates and cost tracking.
 
 ## Overview
 
@@ -24,7 +24,6 @@ The `ImageGenerator` base class provides a DSL for creating image generators wit
 - Built-in execution tracking and cost monitoring
 - Budget controls (image generation counts toward limits)
 - Multi-tenancy support
-- Content policy enforcement
 - Prompt templates for consistent styling
 - Caching for repeated prompts
 
@@ -36,18 +35,14 @@ The `ImageGenerator` base class provides a DSL for creating image generators wit
 rails generate ruby_llm_agents:image_generator Logo
 ```
 
-This creates `app/llm/image/generators/logo_generator.rb`:
+This creates `app/agents/images/logo_generator.rb`:
 
 ```ruby
-module LLM
-  module Image
-    class LogoGenerator < ApplicationImageGenerator
-      model "gpt-image-1"
-      size "1024x1024"
-      quality "standard"
-      style "vivid"
-    end
-  end
+class LogoGenerator < ApplicationImageGenerator
+  model "gpt-image-1"
+  size "1024x1024"
+  quality "standard"
+  style "vivid"
 end
 ```
 
@@ -55,7 +50,7 @@ end
 
 ```ruby
 # Generate a single image
-result = LLM::Image::LogoGenerator.call(prompt: "Minimalist tech company logo")
+result = Images::LogoGenerator.call(prompt: "Minimalist tech company logo")
 result.url          # "https://..."
 result.total_cost   # 0.04
 result.success?     # true
@@ -64,7 +59,7 @@ result.success?     # true
 result.save("logo.png")
 
 # Generate multiple images
-result = LLM::Image::LogoGenerator.call(prompt: "App icon variations", count: 4)
+result = Images::LogoGenerator.call(prompt: "App icon variations", count: 4)
 result.urls         # ["https://...", ...]
 result.count        # 4
 result.save_all("./icons")
@@ -75,31 +70,23 @@ result.save_all("./icons")
 ### Model Selection
 
 ```ruby
-module LLM
-  module Image
-    class ProductImageGenerator < ApplicationImageGenerator
-      model "gpt-image-1"    # OpenAI GPT Image 1
-      # or
-      model "dall-e-3"       # OpenAI DALL-E 3
-      # or
-      model "flux-pro"       # Flux Pro
-    end
-  end
+class ProductImageGenerator < ApplicationImageGenerator
+  model "gpt-image-1"    # OpenAI GPT Image 1
+  # or
+  model "dall-e-3"       # OpenAI DALL-E 3
+  # or
+  model "flux-pro"       # Flux Pro
 end
 ```
 
 ### Size and Quality
 
 ```ruby
-module LLM
-  module Image
-    class HeroImageGenerator < ApplicationImageGenerator
-      model "gpt-image-1"
-      size "1792x1024"       # Wide format
-      quality "hd"           # High definition
-      style "vivid"          # Vivid or natural
-    end
-  end
+class HeroImageGenerator < ApplicationImageGenerator
+  model "gpt-image-1"
+  size "1792x1024"       # Wide format
+  quality "hd"           # High definition
+  style "vivid"          # Vivid or natural
 end
 ```
 
@@ -114,29 +101,9 @@ Available sizes depend on the model:
 Same prompt with same settings always produces similar results, so caching can be effective:
 
 ```ruby
-module LLM
-  module Image
-    class CachedGenerator < ApplicationImageGenerator
-      model "gpt-image-1"
-      cache_for 1.day
-    end
-  end
-end
-```
-
-### Version Control
-
-Bump version to invalidate cache when changing templates:
-
-```ruby
-module LLM
-  module Image
-    class StyledGenerator < ApplicationImageGenerator
-      model "gpt-image-1"
-      version "2.0"
-      cache_for 1.week
-    end
-  end
+class CachedGenerator < ApplicationImageGenerator
+  model "gpt-image-1"
+  cache_for 1.day
 end
 ```
 
@@ -145,13 +112,9 @@ end
 Add a description for documentation and dashboard display:
 
 ```ruby
-module LLM
-  module Image
-    class ProductPhotoGenerator < ApplicationImageGenerator
-      model "gpt-image-1"
-      description "Generates professional product photography"
-    end
-  end
+class ProductPhotoGenerator < ApplicationImageGenerator
+  model "gpt-image-1"
+  description "Generates professional product photography"
 end
 ```
 
@@ -160,7 +123,7 @@ end
 The result object provides access to images and metadata:
 
 ```ruby
-result = LLM::Image::MyGenerator.call(prompt: "A sunset over mountains")
+result = Images::MyGenerator.call(prompt: "A sunset over mountains")
 
 # Images
 result.image            # First image object
@@ -212,59 +175,6 @@ blob = result.to_blob
 blobs = result.blobs
 ```
 
-## Content Policy
-
-Validate prompts before generation to prevent inappropriate content.
-
-### Policy Levels
-
-```ruby
-module LLM
-  module Image
-    class SafeGenerator < ApplicationImageGenerator
-      model "gpt-image-1"
-      content_policy :strict    # Blocks violence, nudity, hate, weapons, drugs
-    end
-
-    class ModerateGenerator < ApplicationImageGenerator
-      model "gpt-image-1"
-      content_policy :moderate  # Blocks explicit content, gore, hate speech
-    end
-
-    class StandardGenerator < ApplicationImageGenerator
-      model "gpt-image-1"
-      content_policy :standard  # Relies on model's built-in filters (default)
-    end
-
-    class UnfilteredGenerator < ApplicationImageGenerator
-      model "gpt-image-1"
-      content_policy :none      # No validation
-    end
-  end
-end
-```
-
-### Policy Level Details
-
-| Level | Blocks |
-|-------|--------|
-| `:strict` | Violence, nudity, hate, weapons, drugs |
-| `:moderate` | Explicit content, gore, hate speech |
-| `:standard` | No blocking (uses model's filters) |
-| `:none` | No validation |
-
-### Manual Validation
-
-```ruby
-# Check if prompt is valid
-ImageGenerator::ContentPolicy.valid?("A beautiful sunset", :strict)
-# => true
-
-# Validate (raises on violation)
-ImageGenerator::ContentPolicy.validate!("Violent scene", :strict)
-# => raises ContentPolicyViolation
-```
-
 ## Prompt Templates
 
 Define reusable templates for consistent styling.
@@ -272,17 +182,13 @@ Define reusable templates for consistent styling.
 ### Custom Templates
 
 ```ruby
-module LLM
-  module Image
-    class ProductPhotoGenerator < ApplicationImageGenerator
-      model "gpt-image-1"
-      template "Professional product photography of {prompt}, " \
-               "white background, studio lighting, 8k resolution"
-    end
-  end
+class ProductPhotoGenerator < ApplicationImageGenerator
+  model "gpt-image-1"
+  template "Professional product photography of {prompt}, " \
+           "white background, studio lighting, 8k resolution"
 end
 
-result = LLM::Image::ProductPhotoGenerator.call(prompt: "a red sneaker")
+result = Images::ProductPhotoGenerator.call(prompt: "a red sneaker")
 # Actual prompt: "Professional product photography of a red sneaker, ..."
 ```
 
@@ -330,7 +236,7 @@ ImageGenerator::Templates.preset_names
 Generate multiple images in a single call:
 
 ```ruby
-result = LLM::Image::LogoGenerator.call(prompt: "Tech startup logo", count: 4)
+result = Images::LogoGenerator.call(prompt: "Tech startup logo", count: 4)
 
 result.count   # => 4
 result.urls    # => ["https://...", "https://...", ...]
@@ -349,18 +255,14 @@ result.save_all("./logos")
 Some options are specific to certain providers:
 
 ```ruby
-module LLM
-  module Image
-    class FluxGenerator < ApplicationImageGenerator
-      model "flux-pro"
+class FluxGenerator < ApplicationImageGenerator
+  model "flux-pro"
 
-      # Provider-specific options
-      negative_prompt "blurry, low quality, distorted"
-      seed 12345                    # Reproducible generation
-      guidance_scale 7.5            # CFG scale (1.0-20.0)
-      steps 50                      # Inference steps
-    end
-  end
+  # Provider-specific options
+  negative_prompt "blurry, low quality, distorted"
+  seed 12345                    # Reproducible generation
+  guidance_scale 7.5            # CFG scale (1.0-20.0)
+  steps 50                      # Inference steps
 end
 ```
 
@@ -374,27 +276,23 @@ class Product < ApplicationRecord
   has_many_attached :gallery_images
 end
 
-module LLM
-  module Image
-    class ProductImageGenerator < ApplicationImageGenerator
-      include RubyLLM::Agents::ImageGenerator::ActiveStorageSupport
+class ProductImageGenerator < ApplicationImageGenerator
+  include RubyLLM::Agents::ImageGenerator::ActiveStorageSupport
 
-      model "gpt-image-1"
-      size "1024x1024"
-    end
-  end
+  model "gpt-image-1"
+  size "1024x1024"
 end
 
 # Generate and attach a single image
 product = Product.find(1)
-result = LLM::Image::ProductImageGenerator.generate_and_attach(
+result = Images::ProductImageGenerator.generate_and_attach(
   prompt: "Professional product photo of a red sneaker",
   record: product,
   attachment_name: :hero_image
 )
 
 # Generate and attach multiple images
-result = LLM::Image::ProductImageGenerator.generate_and_attach_multiple(
+result = Images::ProductImageGenerator.generate_and_attach_multiple(
   prompt: "Product gallery shots",
   record: product,
   attachment_name: :gallery_images,
@@ -408,26 +306,26 @@ Override class settings at call time:
 
 ```ruby
 # Override model
-result = LLM::Image::LogoGenerator.call(
+result = Images::LogoGenerator.call(
   prompt: "A logo",
   model: "dall-e-3"
 )
 
 # Override size and quality
-result = LLM::Image::LogoGenerator.call(
+result = Images::LogoGenerator.call(
   prompt: "A logo",
   size: "1792x1024",
   quality: "hd"
 )
 
 # With tenant for multi-tenancy
-result = LLM::Image::LogoGenerator.call(
+result = Images::LogoGenerator.call(
   prompt: "A logo",
   tenant: current_organization
 )
 
 # Skip cache
-result = LLM::Image::LogoGenerator.call(
+result = Images::LogoGenerator.call(
   prompt: "A logo",
   skip_cache: true
 )
@@ -470,17 +368,17 @@ Full multi-tenancy support:
 
 ```ruby
 # Using resolver
-result = LLM::Image::LogoGenerator.call(prompt: "A logo")
+result = Images::LogoGenerator.call(prompt: "A logo")
 # Automatically uses Current.tenant if configured
 
 # Explicit tenant
-result = LLM::Image::LogoGenerator.call(
+result = Images::LogoGenerator.call(
   prompt: "A logo",
   tenant: "acme_corp"
 )
 
 # Tenant with budget limits
-result = LLM::Image::LogoGenerator.call(
+result = Images::LogoGenerator.call(
   prompt: "A logo",
   tenant: {
     id: "acme_corp",
@@ -567,46 +465,36 @@ Image generation can be expensive at scale:
 ### Product Image Generator
 
 ```ruby
-module LLM
-  module Image
-    class ProductImageGenerator < ApplicationImageGenerator
-      model "gpt-image-1"
-      size "1024x1024"
-      quality "hd"
-      content_policy :strict
+class ProductImageGenerator < ApplicationImageGenerator
+  model "gpt-image-1"
+  size "1024x1024"
+  quality "hd"
 
-      template "Professional product photography of {prompt}, " \
-               "white background, soft studio lighting, commercial quality, " \
-               "high resolution, clean and minimalist"
-    end
-  end
+  template "Professional product photography of {prompt}, " \
+           "white background, soft studio lighting, commercial quality, " \
+           "high resolution, clean and minimalist"
 end
 
-result = LLM::Image::ProductImageGenerator.call(prompt: "a wireless mouse")
+result = Images::ProductImageGenerator.call(prompt: "a wireless mouse")
 result.save("product_photo.png")
 ```
 
 ### Logo Generator with Variations
 
 ```ruby
-module LLM
-  module Image
-    class LogoGenerator < ApplicationImageGenerator
-      model "gpt-image-1"
-      size "1024x1024"
-      quality "hd"
-      style "vivid"
-      content_policy :strict
+class LogoGenerator < ApplicationImageGenerator
+  model "gpt-image-1"
+  size "1024x1024"
+  quality "hd"
+  style "vivid"
 
-      template "Minimalist logo design for {prompt}, " \
-               "clean lines, professional, vector style, " \
-               "suitable for business use, modern aesthetic"
-    end
-  end
+  template "Minimalist logo design for {prompt}, " \
+           "clean lines, professional, vector style, " \
+           "suitable for business use, modern aesthetic"
 end
 
 # Generate 4 variations
-result = LLM::Image::LogoGenerator.call(
+result = Images::LogoGenerator.call(
   prompt: "a tech startup called 'Nexus AI'",
   count: 4
 )
@@ -618,24 +506,20 @@ puts "Generated #{result.count} logos for $#{result.total_cost}"
 ### Avatar Generator with ActiveStorage
 
 ```ruby
-module LLM
-  module Image
-    class AvatarGenerator < ApplicationImageGenerator
-      include RubyLLM::Agents::ImageGenerator::ActiveStorageSupport
+class AvatarGenerator < ApplicationImageGenerator
+  include RubyLLM::Agents::ImageGenerator::ActiveStorageSupport
 
-      model "flux-schnell"  # Fast and cheap for avatars
-      size "512x512"
+  model "flux-schnell"  # Fast and cheap for avatars
+  size "512x512"
 
-      template "Digital avatar portrait of {prompt}, " \
-               "friendly expression, vibrant colors, " \
-               "suitable for profile picture"
-    end
-  end
+  template "Digital avatar portrait of {prompt}, " \
+           "friendly expression, vibrant colors, " \
+           "suitable for profile picture"
 end
 
 # In a controller
 def generate_avatar
-  result = LLM::Image::AvatarGenerator.generate_and_attach(
+  result = Images::AvatarGenerator.generate_and_attach(
     prompt: params[:description],
     record: current_user,
     attachment_name: :avatar
@@ -675,16 +559,12 @@ The `ImageAnalyzer` base class provides a DSL for creating image analyzers with:
 rails generate ruby_llm_agents:image_analyzer Product
 ```
 
-This creates `app/llm/image/analyzers/product_analyzer.rb`:
+This creates `app/agents/images/product_analyzer.rb`:
 
 ```ruby
-module LLM
-  module Image
-    class ProductAnalyzer < ApplicationImageAnalyzer
-      model "gpt-4o"
-      analysis_type :detailed
-    end
-  end
+class ProductAnalyzer < ApplicationImageAnalyzer
+  model "gpt-4o"
+  analysis_type :detailed
 end
 ```
 
@@ -692,17 +572,17 @@ end
 
 ```ruby
 # Analyze an image
-result = LLM::Image::ProductAnalyzer.call(image: "product.jpg")
+result = Images::ProductAnalyzer.call(image: "product.jpg")
 result.caption        # "A red sneaker on white background"
 result.description    # Detailed description
 result.tags           # ["sneaker", "red", "footwear", "product"]
 result.success?       # true
 
 # Analyze from URL
-result = LLM::Image::ProductAnalyzer.call(image: "https://example.com/image.jpg")
+result = Images::ProductAnalyzer.call(image: "https://example.com/image.jpg")
 
 # With specific analysis types
-result = LLM::Image::ProductAnalyzer.call(image: "photo.jpg", analysis_type: :all)
+result = Images::ProductAnalyzer.call(image: "photo.jpg", analysis_type: :all)
 result.objects        # [{ name: "shoe", confidence: "high" }]
 result.colors         # [{ hex: "#FF0000", percentage: 30 }]
 ```
@@ -712,43 +592,35 @@ result.colors         # [{ hex: "#FF0000", percentage: 30 }]
 ### Model Selection
 
 ```ruby
-module LLM
-  module Image
-    class ProductAnalyzer < ApplicationImageAnalyzer
-      model "gpt-4o"          # OpenAI GPT-4 Vision
-      # or
-      model "claude-3-opus"   # Anthropic Claude Vision
-      # or
-      model "gemini-pro"      # Google Gemini Vision
-    end
-  end
+class ProductAnalyzer < ApplicationImageAnalyzer
+  model "gpt-4o"          # OpenAI GPT-4 Vision
+  # or
+  model "claude-3-opus"   # Anthropic Claude Vision
+  # or
+  model "gemini-pro"      # Google Gemini Vision
 end
 ```
 
 ### Analysis Types
 
 ```ruby
-module LLM
-  module Image
-    class DetailedAnalyzer < ApplicationImageAnalyzer
-      model "gpt-4o"
-      analysis_type :detailed    # Caption + detailed description
-    end
+class DetailedAnalyzer < ApplicationImageAnalyzer
+  model "gpt-4o"
+  analysis_type :detailed    # Caption + detailed description
+end
 
-    class TaggingAnalyzer < ApplicationImageAnalyzer
-      model "gpt-4o"
-      analysis_type :tags        # Tags only
-      max_tags 20                # Maximum number of tags
-    end
+class TaggingAnalyzer < ApplicationImageAnalyzer
+  model "gpt-4o"
+  analysis_type :tags        # Tags only
+  max_tags 20                # Maximum number of tags
+end
 
-    class FullAnalyzer < ApplicationImageAnalyzer
-      model "gpt-4o"
-      analysis_type :all         # Everything: caption, description, tags, objects, colors
-      extract_colors true        # Extract dominant colors
-      detect_objects true        # Detect objects with locations
-      extract_text true          # OCR text extraction
-    end
-  end
+class FullAnalyzer < ApplicationImageAnalyzer
+  model "gpt-4o"
+  analysis_type :all         # Everything: caption, description, tags, objects, colors
+  extract_colors true        # Extract dominant colors
+  detect_objects true        # Detect objects with locations
+  extract_text true          # OCR text extraction
 end
 ```
 
@@ -763,27 +635,19 @@ Available analysis types:
 ### Custom Prompts
 
 ```ruby
-module LLM
-  module Image
-    class EcommerceAnalyzer < ApplicationImageAnalyzer
-      model "gpt-4o"
-      custom_prompt "Describe this product for an e-commerce listing. " \
-                    "Include material, color, style, and key features."
-    end
-  end
+class EcommerceAnalyzer < ApplicationImageAnalyzer
+  model "gpt-4o"
+  custom_prompt "Describe this product for an e-commerce listing. " \
+                "Include material, color, style, and key features."
 end
 ```
 
 ### Caching
 
 ```ruby
-module LLM
-  module Image
-    class CachedAnalyzer < ApplicationImageAnalyzer
-      model "gpt-4o"
-      cache_for 7.days       # Cache results for repeated images
-    end
-  end
+class CachedAnalyzer < ApplicationImageAnalyzer
+  model "gpt-4o"
+  cache_for 7.days       # Cache results for repeated images
 end
 ```
 
@@ -792,7 +656,7 @@ end
 The result object provides access to analysis data:
 
 ```ruby
-result = LLM::Image::MyAnalyzer.call(image: "photo.jpg")
+result = Images::MyAnalyzer.call(image: "photo.jpg")
 
 # Content
 result.caption           # Short caption
@@ -834,23 +698,19 @@ result.total_cost        # Cost in USD
 ### Product Catalog Analyzer
 
 ```ruby
-module LLM
-  module Image
-    class ProductCatalogAnalyzer < ApplicationImageAnalyzer
-      model "gpt-4o"
-      analysis_type :all
-      extract_colors true
-      detect_objects true
-      max_tags 15
+class ProductCatalogAnalyzer < ApplicationImageAnalyzer
+  model "gpt-4o"
+  analysis_type :all
+  extract_colors true
+  detect_objects true
+  max_tags 15
 
-      custom_prompt "Analyze this product image for e-commerce. " \
-                    "Identify the product type, brand if visible, " \
-                    "colors, materials, and key features."
-    end
-  end
+  custom_prompt "Analyze this product image for e-commerce. " \
+                "Identify the product type, brand if visible, " \
+                "colors, materials, and key features."
 end
 
-result = LLM::Image::ProductCatalogAnalyzer.call(image: "product.jpg")
+result = Images::ProductCatalogAnalyzer.call(image: "product.jpg")
 
 # Use for categorization
 category = determine_category(result.tags)
@@ -865,21 +725,17 @@ keywords = result.tags.join(", ")
 ### Content Moderation Analyzer
 
 ```ruby
-module LLM
-  module Image
-    class ContentModerationAnalyzer < ApplicationImageAnalyzer
-      model "gpt-4o"
-      analysis_type :detailed
-      detect_objects true
+class ContentModerationAnalyzer < ApplicationImageAnalyzer
+  model "gpt-4o"
+  analysis_type :detailed
+  detect_objects true
 
-      custom_prompt "Analyze this image for content moderation. " \
-                    "Identify any inappropriate content, violence, " \
-                    "nudity, or concerning elements. Be specific."
-    end
-  end
+  custom_prompt "Analyze this image for content moderation. " \
+                "Identify any inappropriate content, violence, " \
+                "nudity, or concerning elements. Be specific."
 end
 
-result = LLM::Image::ContentModerationAnalyzer.call(image: uploaded_file)
+result = Images::ContentModerationAnalyzer.call(image: uploaded_file)
 
 if result.has_object?("weapon") || result.has_tag?("violence")
   flag_for_review(result)
@@ -911,16 +767,12 @@ The `BackgroundRemover` base class provides a DSL for creating background remove
 rails generate ruby_llm_agents:background_remover Photo
 ```
 
-This creates `app/llm/image/background_removers/photo_background_remover.rb`:
+This creates `app/agents/images/photo_background_remover.rb`:
 
 ```ruby
-module LLM
-  module Image
-    class PhotoBackgroundRemover < ApplicationBackgroundRemover
-      model "rembg"
-      output_format :png
-    end
-  end
+class PhotoBackgroundRemover < ApplicationBackgroundRemover
+  model "rembg"
+  output_format :png
 end
 ```
 
@@ -928,7 +780,7 @@ end
 
 ```ruby
 # Remove background
-result = LLM::Image::PhotoBackgroundRemover.call(image: "photo.jpg")
+result = Images::PhotoBackgroundRemover.call(image: "photo.jpg")
 result.url              # URL of foreground image
 result.has_alpha?       # true (PNG with transparency)
 result.success?         # true
@@ -947,66 +799,50 @@ end
 ### Model Selection
 
 ```ruby
-module LLM
-  module Image
-    class ProductRemover < ApplicationBackgroundRemover
-      model "rembg"              # Fast, good for general use
-      # or
-      model "segment-anything"   # Better quality, slower
-    end
-  end
+class ProductRemover < ApplicationBackgroundRemover
+  model "rembg"              # Fast, good for general use
+  # or
+  model "segment-anything"   # Better quality, slower
 end
 ```
 
 ### Output Format
 
 ```ruby
-module LLM
-  module Image
-    class TransparentRemover < ApplicationBackgroundRemover
-      model "rembg"
-      output_format :png        # PNG with alpha (default)
-    end
+class TransparentRemover < ApplicationBackgroundRemover
+  model "rembg"
+  output_format :png        # PNG with alpha (default)
+end
 
-    class WebOptimizedRemover < ApplicationBackgroundRemover
-      model "rembg"
-      output_format :webp       # WebP with alpha
-    end
-  end
+class WebOptimizedRemover < ApplicationBackgroundRemover
+  model "rembg"
+  output_format :webp       # WebP with alpha
 end
 ```
 
 ### Edge Refinement
 
 ```ruby
-module LLM
-  module Image
-    class HighQualityRemover < ApplicationBackgroundRemover
-      model "segment-anything"
-      output_format :png
-      refine_edges true          # Smooth edge transitions
-      alpha_matting true         # Fine edge detection
-      foreground_threshold 0.6   # Foreground sensitivity (0.0-1.0)
-      background_threshold 0.4   # Background sensitivity (0.0-1.0)
-      erode_size 2               # Edge erosion for cleaner cuts
-    end
-  end
+class HighQualityRemover < ApplicationBackgroundRemover
+  model "segment-anything"
+  output_format :png
+  refine_edges true          # Smooth edge transitions
+  alpha_matting true         # Fine edge detection
+  foreground_threshold 0.6   # Foreground sensitivity (0.0-1.0)
+  background_threshold 0.4   # Background sensitivity (0.0-1.0)
+  erode_size 2               # Edge erosion for cleaner cuts
 end
 ```
 
 ### Mask Output
 
 ```ruby
-module LLM
-  module Image
-    class MaskRemover < ApplicationBackgroundRemover
-      model "rembg"
-      return_mask true           # Also return the mask image
-    end
-  end
+class MaskRemover < ApplicationBackgroundRemover
+  model "rembg"
+  return_mask true           # Also return the mask image
 end
 
-result = LLM::Image::MaskRemover.call(image: "photo.jpg")
+result = Images::MaskRemover.call(image: "photo.jpg")
 result.mask?                 # true
 result.mask_url              # URL of mask image
 result.save_mask("mask.png") # Save mask separately
@@ -1015,13 +851,9 @@ result.save_mask("mask.png") # Save mask separately
 ### Caching
 
 ```ruby
-module LLM
-  module Image
-    class CachedRemover < ApplicationBackgroundRemover
-      model "rembg"
-      cache_for 30.days          # Cache results
-    end
-  end
+class CachedRemover < ApplicationBackgroundRemover
+  model "rembg"
+  cache_for 30.days          # Cache results
 end
 ```
 
@@ -1030,7 +862,7 @@ end
 The result object provides access to extracted images:
 
 ```ruby
-result = LLM::Image::MyRemover.call(image: "photo.jpg")
+result = Images::MyRemover.call(image: "photo.jpg")
 
 # Foreground (subject)
 result.foreground        # Foreground image object
@@ -1071,23 +903,19 @@ result.total_cost        # Cost in USD
 ### Product Photo Background Remover
 
 ```ruby
-module LLM
-  module Image
-    class ProductPhotoRemover < ApplicationBackgroundRemover
-      model "segment-anything"
-      output_format :png
-      refine_edges true
-      alpha_matting true
-      foreground_threshold 0.55
+class ProductPhotoRemover < ApplicationBackgroundRemover
+  model "segment-anything"
+  output_format :png
+  refine_edges true
+  alpha_matting true
+  foreground_threshold 0.55
 
-      description "Removes backgrounds from product photos"
-    end
-  end
+  description "Removes backgrounds from product photos"
 end
 
 # In a controller
 def remove_background
-  result = LLM::Image::ProductPhotoRemover.call(image: params[:image])
+  result = Images::ProductPhotoRemover.call(image: params[:image])
 
   if result.success?
     # Attach to product using ActiveStorage
@@ -1106,22 +934,18 @@ end
 ### Portrait Background Remover with Compositing
 
 ```ruby
-module LLM
-  module Image
-    class PortraitRemover < ApplicationBackgroundRemover
-      model "segment-anything"
-      output_format :png
-      alpha_matting true
-      refine_edges true
-      return_mask true
+class PortraitRemover < ApplicationBackgroundRemover
+  model "segment-anything"
+  output_format :png
+  alpha_matting true
+  refine_edges true
+  return_mask true
 
-      description "Extracts portraits for compositing"
-    end
-  end
+  description "Extracts portraits for compositing"
 end
 
 # Get subject and mask for compositing
-result = LLM::Image::PortraitRemover.call(image: "portrait.jpg")
+result = Images::PortraitRemover.call(image: "portrait.jpg")
 
 if result.success?
   # Save foreground with transparency
@@ -1159,17 +983,13 @@ The `ImageVariator` base class provides a DSL for creating image variators with:
 rails generate ruby_llm_agents:image_variator Logo
 ```
 
-This creates `app/llm/image/variators/logo_variator.rb`:
+This creates `app/agents/images/logo_variator.rb`:
 
 ```ruby
-module LLM
-  module Image
-    class LogoVariator < ApplicationImageVariator
-      model "gpt-image-1"
-      size "1024x1024"
-      variation_strength 0.5
-    end
-  end
+class LogoVariator < ApplicationImageVariator
+  model "gpt-image-1"
+  size "1024x1024"
+  variation_strength 0.5
 end
 ```
 
@@ -1177,7 +997,7 @@ end
 
 ```ruby
 # Generate variations
-result = LLM::Image::LogoVariator.call(image: "logo.png", count: 4)
+result = Images::LogoVariator.call(image: "logo.png", count: 4)
 result.urls           # ["https://...", "https://...", ...]
 result.count          # 4
 result.success?       # true
@@ -1191,13 +1011,9 @@ result.save_all("./logo_variations")
 ### Model and Size
 
 ```ruby
-module LLM
-  module Image
-    class ProductVariator < ApplicationImageVariator
-      model "gpt-image-1"
-      size "1024x1024"
-    end
-  end
+class ProductVariator < ApplicationImageVariator
+  model "gpt-image-1"
+  size "1024x1024"
 end
 ```
 
@@ -1206,38 +1022,30 @@ end
 Control how different variations should be from the original:
 
 ```ruby
-module LLM
-  module Image
-    class SubtleVariator < ApplicationImageVariator
-      model "gpt-image-1"
-      variation_strength 0.2  # Subtle changes
-    end
+class SubtleVariator < ApplicationImageVariator
+  model "gpt-image-1"
+  variation_strength 0.2  # Subtle changes
+end
 
-    class BoldVariator < ApplicationImageVariator
-      model "gpt-image-1"
-      variation_strength 0.8  # More dramatic changes
-    end
-  end
+class BoldVariator < ApplicationImageVariator
+  model "gpt-image-1"
+  variation_strength 0.8  # More dramatic changes
 end
 ```
 
 ### Caching
 
 ```ruby
-module LLM
-  module Image
-    class CachedVariator < ApplicationImageVariator
-      model "gpt-image-1"
-      cache_for 1.day
-    end
-  end
+class CachedVariator < ApplicationImageVariator
+  model "gpt-image-1"
+  cache_for 1.day
 end
 ```
 
 ## ImageVariationResult
 
 ```ruby
-result = LLM::Image::MyVariator.call(image: "source.png", count: 4)
+result = Images::MyVariator.call(image: "source.png", count: 4)
 
 # Images
 result.images          # All variation image objects
@@ -1272,7 +1080,6 @@ The `ImageEditor` base class provides a DSL for creating image editors with:
 - Prompt-guided content generation
 - Multiple edit generation
 - Built-in execution tracking and cost monitoring
-- Content policy enforcement
 - Multi-tenancy support
 
 ## Quick Start
@@ -1283,16 +1090,12 @@ The `ImageEditor` base class provides a DSL for creating image editors with:
 rails generate ruby_llm_agents:image_editor Product
 ```
 
-This creates `app/llm/image/editors/product_editor.rb`:
+This creates `app/agents/images/product_editor.rb`:
 
 ```ruby
-module LLM
-  module Image
-    class ProductEditor < ApplicationImageEditor
-      model "gpt-image-1"
-      size "1024x1024"
-    end
-  end
+class ProductEditor < ApplicationImageEditor
+  model "gpt-image-1"
+  size "1024x1024"
 end
 ```
 
@@ -1300,7 +1103,7 @@ end
 
 ```ruby
 # Edit an image region
-result = LLM::Image::ProductEditor.call(
+result = Images::ProductEditor.call(
   image: "product.png",
   mask: "mask.png",       # White areas will be edited
   prompt: "Replace background with beach scene"
@@ -1309,7 +1112,7 @@ result.url            # Edited image URL
 result.success?       # true
 
 # Generate multiple edit options
-result = LLM::Image::ProductEditor.call(
+result = Images::ProductEditor.call(
   image: "product.png",
   mask: "mask.png",
   prompt: "Add sunset sky",
@@ -1323,39 +1126,18 @@ result.urls           # ["https://...", ...]
 ### Model and Size
 
 ```ruby
-module LLM
-  module Image
-    class BackgroundEditor < ApplicationImageEditor
-      model "gpt-image-1"
-      size "1024x1024"
-    end
-  end
-end
-```
-
-### Content Policy
-
-```ruby
-module LLM
-  module Image
-    class SafeEditor < ApplicationImageEditor
-      model "gpt-image-1"
-      content_policy :strict  # Validate edit prompts
-    end
-  end
+class BackgroundEditor < ApplicationImageEditor
+  model "gpt-image-1"
+  size "1024x1024"
 end
 ```
 
 ### Caching
 
 ```ruby
-module LLM
-  module Image
-    class CachedEditor < ApplicationImageEditor
-      model "gpt-image-1"
-      cache_for 1.hour
-    end
-  end
+class CachedEditor < ApplicationImageEditor
+  model "gpt-image-1"
+  cache_for 1.hour
 end
 ```
 
@@ -1370,7 +1152,7 @@ Masks should be:
 ## ImageEditResult
 
 ```ruby
-result = LLM::Image::MyEditor.call(image: "photo.png", mask: "mask.png", prompt: "...")
+result = Images::MyEditor.call(image: "photo.png", mask: "mask.png", prompt: "...")
 
 # Images
 result.image           # Edited image object
@@ -1416,16 +1198,12 @@ The `ImageTransformer` base class provides a DSL for creating transformers with:
 rails generate ruby_llm_agents:image_transformer Anime
 ```
 
-This creates `app/llm/image/transformers/anime_transformer.rb`:
+This creates `app/agents/images/anime_transformer.rb`:
 
 ```ruby
-module LLM
-  module Image
-    class AnimeTransformer < ApplicationImageTransformer
-      model "sdxl"
-      strength 0.75
-    end
-  end
+class AnimeTransformer < ApplicationImageTransformer
+  model "sdxl"
+  strength 0.75
 end
 ```
 
@@ -1433,7 +1211,7 @@ end
 
 ```ruby
 # Transform an image
-result = LLM::Image::AnimeTransformer.call(
+result = Images::AnimeTransformer.call(
   image: "photo.jpg",
   prompt: "anime style portrait"
 )
@@ -1441,7 +1219,7 @@ result.url            # Transformed image URL
 result.success?       # true
 
 # Override strength at runtime
-result = LLM::Image::AnimeTransformer.call(
+result = Images::AnimeTransformer.call(
   image: "photo.jpg",
   prompt: "anime style portrait",
   strength: 0.9       # More dramatic transformation
@@ -1453,13 +1231,9 @@ result = LLM::Image::AnimeTransformer.call(
 ### Model and Size
 
 ```ruby
-module LLM
-  module Image
-    class WatercolorTransformer < ApplicationImageTransformer
-      model "sdxl"
-      size "1024x1024"
-    end
-  end
+class WatercolorTransformer < ApplicationImageTransformer
+  model "sdxl"
+  size "1024x1024"
 end
 ```
 
@@ -1468,69 +1242,53 @@ end
 Control how much the image changes:
 
 ```ruby
-module LLM
-  module Image
-    class SubtleTransformer < ApplicationImageTransformer
-      model "sdxl"
-      strength 0.3        # Subtle style transfer
-      preserve_composition true
-    end
+class SubtleTransformer < ApplicationImageTransformer
+  model "sdxl"
+  strength 0.3        # Subtle style transfer
+  preserve_composition true
+end
 
-    class DramaticTransformer < ApplicationImageTransformer
-      model "sdxl"
-      strength 0.9        # Dramatic transformation
-    end
-  end
+class DramaticTransformer < ApplicationImageTransformer
+  model "sdxl"
+  strength 0.9        # Dramatic transformation
 end
 ```
 
 ### Prompt Templates
 
 ```ruby
-module LLM
-  module Image
-    class OilPaintingTransformer < ApplicationImageTransformer
-      model "sdxl"
-      strength 0.8
-      template "oil painting, classical style, museum quality, {prompt}"
-    end
-  end
+class OilPaintingTransformer < ApplicationImageTransformer
+  model "sdxl"
+  strength 0.8
+  template "oil painting, classical style, museum quality, {prompt}"
 end
 ```
 
 ### Advanced Options
 
 ```ruby
-module LLM
-  module Image
-    class PreciseTransformer < ApplicationImageTransformer
-      model "sdxl"
-      strength 0.75
-      negative_prompt "blurry, low quality, distorted"
-      guidance_scale 7.5  # CFG scale (1.0-20.0)
-      steps 50            # Inference steps
-    end
-  end
+class PreciseTransformer < ApplicationImageTransformer
+  model "sdxl"
+  strength 0.75
+  negative_prompt "blurry, low quality, distorted"
+  guidance_scale 7.5  # CFG scale (1.0-20.0)
+  steps 50            # Inference steps
 end
 ```
 
 ### Caching
 
 ```ruby
-module LLM
-  module Image
-    class CachedTransformer < ApplicationImageTransformer
-      model "sdxl"
-      cache_for 1.day
-    end
-  end
+class CachedTransformer < ApplicationImageTransformer
+  model "sdxl"
+  cache_for 1.day
 end
 ```
 
 ## ImageTransformResult
 
 ```ruby
-result = LLM::Image::MyTransformer.call(image: "photo.jpg", prompt: "watercolor")
+result = Images::MyTransformer.call(image: "photo.jpg", prompt: "watercolor")
 
 # Images
 result.image           # Transformed image object
@@ -1558,18 +1316,14 @@ result.duration_ms     # Processing time
 ### Photo to Painting
 
 ```ruby
-module LLM
-  module Image
-    class ArtTransformer < ApplicationImageTransformer
-      model "sdxl"
-      strength 0.85
-      template "masterpiece painting, {prompt}, detailed brushwork"
-      negative_prompt "photo, realistic, modern"
-    end
-  end
+class ArtTransformer < ApplicationImageTransformer
+  model "sdxl"
+  strength 0.85
+  template "masterpiece painting, {prompt}, detailed brushwork"
+  negative_prompt "photo, realistic, modern"
 end
 
-result = LLM::Image::ArtTransformer.call(
+result = Images::ArtTransformer.call(
   image: "landscape.jpg",
   prompt: "impressionist landscape at sunset"
 )
@@ -1599,16 +1353,12 @@ The `ImageUpscaler` base class provides a DSL for creating upscalers with:
 rails generate ruby_llm_agents:image_upscaler Photo
 ```
 
-This creates `app/llm/image/upscalers/photo_upscaler.rb`:
+This creates `app/agents/images/photo_upscaler.rb`:
 
 ```ruby
-module LLM
-  module Image
-    class PhotoUpscaler < ApplicationImageUpscaler
-      model "real-esrgan"
-      scale 4
-    end
-  end
+class PhotoUpscaler < ApplicationImageUpscaler
+  model "real-esrgan"
+  scale 4
 end
 ```
 
@@ -1616,7 +1366,7 @@ end
 
 ```ruby
 # Upscale an image
-result = LLM::Image::PhotoUpscaler.call(image: "low_res.jpg")
+result = Images::PhotoUpscaler.call(image: "low_res.jpg")
 result.url            # High resolution image URL
 result.output_size    # "4096x4096" (if input was 1024x1024)
 result.success?       # true
@@ -1630,80 +1380,60 @@ result.save("high_res.png")
 ### Model Selection
 
 ```ruby
-module LLM
-  module Image
-    class PhotoUpscaler < ApplicationImageUpscaler
-      model "real-esrgan"     # General purpose, good quality
-      # or
-      model "swinir"          # Better for natural images
-    end
-  end
+class PhotoUpscaler < ApplicationImageUpscaler
+  model "real-esrgan"     # General purpose, good quality
+  # or
+  model "swinir"          # Better for natural images
 end
 ```
 
 ### Scale Factor
 
 ```ruby
-module LLM
-  module Image
-    class SmallUpscaler < ApplicationImageUpscaler
-      model "real-esrgan"
-      scale 2                 # 2x upscale
-    end
+class SmallUpscaler < ApplicationImageUpscaler
+  model "real-esrgan"
+  scale 2                 # 2x upscale
+end
 
-    class LargeUpscaler < ApplicationImageUpscaler
-      model "real-esrgan"
-      scale 8                 # 8x upscale (maximum)
-    end
-  end
+class LargeUpscaler < ApplicationImageUpscaler
+  model "real-esrgan"
+  scale 8                 # 8x upscale (maximum)
 end
 ```
 
 ### Face Enhancement
 
 ```ruby
-module LLM
-  module Image
-    class PortraitUpscaler < ApplicationImageUpscaler
-      model "real-esrgan"
-      scale 4
-      face_enhance true       # Improve facial details
-    end
-  end
+class PortraitUpscaler < ApplicationImageUpscaler
+  model "real-esrgan"
+  scale 4
+  face_enhance true       # Improve facial details
 end
 ```
 
 ### Noise Reduction
 
 ```ruby
-module LLM
-  module Image
-    class DenoisingUpscaler < ApplicationImageUpscaler
-      model "real-esrgan"
-      scale 4
-      denoise_strength 0.5    # Reduce noise (0.0-1.0)
-    end
-  end
+class DenoisingUpscaler < ApplicationImageUpscaler
+  model "real-esrgan"
+  scale 4
+  denoise_strength 0.5    # Reduce noise (0.0-1.0)
 end
 ```
 
 ### Caching
 
 ```ruby
-module LLM
-  module Image
-    class CachedUpscaler < ApplicationImageUpscaler
-      model "real-esrgan"
-      cache_for 7.days
-    end
-  end
+class CachedUpscaler < ApplicationImageUpscaler
+  model "real-esrgan"
+  cache_for 7.days
 end
 ```
 
 ## ImageUpscaleResult
 
 ```ruby
-result = LLM::Image::MyUpscaler.call(image: "photo.jpg")
+result = Images::MyUpscaler.call(image: "photo.jpg")
 
 # Image
 result.image           # Upscaled image object
@@ -1735,20 +1465,16 @@ result.duration_ms     # Processing time
 ### Product Photo Upscaler
 
 ```ruby
-module LLM
-  module Image
-    class ProductUpscaler < ApplicationImageUpscaler
-      model "real-esrgan"
-      scale 4
+class ProductUpscaler < ApplicationImageUpscaler
+  model "real-esrgan"
+  scale 4
 
-      description "Upscales product photos for e-commerce"
-    end
-  end
+  description "Upscales product photos for e-commerce"
 end
 
 # In a controller
 def upscale_image
-  result = LLM::Image::ProductUpscaler.call(image: params[:image])
+  result = Images::ProductUpscaler.call(image: params[:image])
 
   if result.success?
     @product.high_res_image.attach(
@@ -1766,20 +1492,16 @@ end
 ### Portrait Upscaler with Face Enhancement
 
 ```ruby
-module LLM
-  module Image
-    class PortraitUpscaler < ApplicationImageUpscaler
-      model "real-esrgan"
-      scale 4
-      face_enhance true
-      denoise_strength 0.3
+class PortraitUpscaler < ApplicationImageUpscaler
+  model "real-esrgan"
+  scale 4
+  face_enhance true
+  denoise_strength 0.3
 
-      description "Upscales portraits with face enhancement"
-    end
-  end
+  description "Upscales portraits with face enhancement"
 end
 
-result = LLM::Image::PortraitUpscaler.call(image: "headshot.jpg")
+result = Images::PortraitUpscaler.call(image: "headshot.jpg")
 result.save("headshot_hd.png")
 ```
 
@@ -1808,20 +1530,15 @@ The `ImagePipeline` base class provides a DSL for creating multi-step image work
 rails generate ruby_llm_agents:image_pipeline Product --steps generate,upscale,analyze
 ```
 
-This creates `app/llm/image/pipelines/product_pipeline.rb`:
+This creates `app/agents/images/product_pipeline.rb`:
 
 ```ruby
-module LLM
-  module Image
-    class ProductPipeline < ApplicationImagePipeline
-      step :generate, generator: ProductGenerator
-      step :upscale, upscaler: ProductUpscaler
-      step :analyze, analyzer: ProductAnalyzer
+class ProductPipeline < ApplicationImagePipeline
+  step :generate, generator: ProductGenerator
+  step :upscale, upscaler: ProductUpscaler
+  step :analyze, analyzer: ProductAnalyzer
 
-      description "Product image processing pipeline"
-      version "1.0"
-    end
-  end
+  description "Product image processing pipeline"
 end
 ```
 
@@ -1829,7 +1546,7 @@ end
 
 ```ruby
 # Run the pipeline
-result = LLM::Image::ProductPipeline.call(prompt: "Professional laptop photo")
+result = Images::ProductPipeline.call(prompt: "Professional laptop photo")
 result.success?        # true if all steps succeeded
 result.final_image     # Final processed image URL
 result.total_cost      # Combined cost of all steps
@@ -1848,31 +1565,27 @@ result.save("output.png")
 ### Defining Steps
 
 ```ruby
-module LLM
-  module Image
-    class MyPipeline < ApplicationImagePipeline
-      # Generation step (text-to-image)
-      step :generate, generator: ProductGenerator
+class MyPipeline < ApplicationImagePipeline
+  # Generation step (text-to-image)
+  step :generate, generator: ProductGenerator
 
-      # Upscaling step
-      step :upscale, upscaler: PhotoUpscaler, scale: 2
+  # Upscaling step
+  step :upscale, upscaler: PhotoUpscaler, scale: 2
 
-      # Transformation step (img2img)
-      step :transform, transformer: StyleTransformer, strength: 0.7
+  # Transformation step (img2img)
+  step :transform, transformer: StyleTransformer, strength: 0.7
 
-      # Editing step (inpainting)
-      step :edit, editor: PhotoEditor
+  # Editing step (inpainting)
+  step :edit, editor: PhotoEditor
 
-      # Variation step
-      step :vary, variator: ProductVariator
+  # Variation step
+  step :vary, variator: ProductVariator
 
-      # Analysis step (non-image output)
-      step :analyze, analyzer: ContentAnalyzer
+  # Analysis step (non-image output)
+  step :analyze, analyzer: ContentAnalyzer
 
-      # Background removal step
-      step :remove_bg, remover: BackgroundRemover
-    end
-  end
+  # Background removal step
+  step :remove_bg, remover: BackgroundRemover
 end
 ```
 
@@ -1893,24 +1606,20 @@ end
 Execute steps based on context:
 
 ```ruby
-module LLM
-  module Image
-    class SmartPipeline < ApplicationImagePipeline
-      step :generate, generator: ProductGenerator
+class SmartPipeline < ApplicationImagePipeline
+  step :generate, generator: ProductGenerator
 
-      # Only upscale if high_quality option is passed
-      step :upscale, upscaler: PhotoUpscaler, if: ->(ctx) { ctx[:high_quality] }
+  # Only upscale if high_quality option is passed
+  step :upscale, upscaler: PhotoUpscaler, if: ->(ctx) { ctx[:high_quality] }
 
-      # Skip background removal if keep_background is true
-      step :remove_bg, remover: BackgroundRemover, unless: ->(ctx) { ctx[:keep_background] }
+  # Skip background removal if keep_background is true
+  step :remove_bg, remover: BackgroundRemover, unless: ->(ctx) { ctx[:keep_background] }
 
-      step :analyze, analyzer: ProductAnalyzer
-    end
-  end
+  step :analyze, analyzer: ProductAnalyzer
 end
 
 # Usage with conditions
-result = LLM::Image::SmartPipeline.call(
+result = Images::SmartPipeline.call(
   prompt: "Product photo",
   high_quality: true,      # Triggers upscale step
   keep_background: false   # Triggers remove_bg step
@@ -1922,14 +1631,10 @@ result = LLM::Image::SmartPipeline.call(
 Pass options to individual steps:
 
 ```ruby
-module LLM
-  module Image
-    class CustomPipeline < ApplicationImagePipeline
-      step :generate, generator: ProductGenerator, size: "1792x1024"
-      step :upscale, upscaler: PhotoUpscaler, scale: 4
-      step :transform, transformer: StyleTransformer, strength: 0.8
-    end
-  end
+class CustomPipeline < ApplicationImagePipeline
+  step :generate, generator: ProductGenerator, size: "1792x1024"
+  step :upscale, upscaler: PhotoUpscaler, scale: 4
+  step :transform, transformer: StyleTransformer, strength: 0.8
 end
 ```
 
@@ -1938,34 +1643,30 @@ end
 Run code before or after the pipeline:
 
 ```ruby
-module LLM
-  module Image
-    class CallbackPipeline < ApplicationImagePipeline
-      step :generate, generator: ProductGenerator
-      step :upscale, upscaler: PhotoUpscaler
+class CallbackPipeline < ApplicationImagePipeline
+  step :generate, generator: ProductGenerator
+  step :upscale, upscaler: PhotoUpscaler
 
-      # Before callbacks
-      before_pipeline :validate_inputs
-      before_pipeline { |ctx| ctx[:started_at] = Time.current }
+  # Before callbacks
+  before_pipeline :validate_inputs
+  before_pipeline { |ctx| ctx[:started_at] = Time.current }
 
-      # After callbacks
-      after_pipeline :log_completion
-      after_pipeline { |result| notify_webhook(result) }
+  # After callbacks
+  after_pipeline :log_completion
+  after_pipeline { |result| notify_webhook(result) }
 
-      private
+  private
 
-      def validate_inputs
-        raise ArgumentError, "Prompt required" unless context[:prompt]
-      end
+  def validate_inputs
+    raise ArgumentError, "Prompt required" unless context[:prompt]
+  end
 
-      def log_completion(result)
-        Rails.logger.info("Pipeline #{self.class.name}: #{result.success?}")
-      end
+  def log_completion(result)
+    Rails.logger.info("Pipeline #{self.class.name}: #{result.success?}")
+  end
 
-      def notify_webhook(result)
-        WebhookService.notify(result.to_h)
-      end
-    end
+  def notify_webhook(result)
+    WebhookService.notify(result.to_h)
   end
 end
 ```
@@ -1973,23 +1674,19 @@ end
 ### Error Handling
 
 ```ruby
-module LLM
-  module Image
-    class ResilientPipeline < ApplicationImagePipeline
-      step :generate, generator: ProductGenerator
-      step :upscale, upscaler: PhotoUpscaler
-      step :analyze, analyzer: ProductAnalyzer
+class ResilientPipeline < ApplicationImagePipeline
+  step :generate, generator: ProductGenerator
+  step :upscale, upscaler: PhotoUpscaler
+  step :analyze, analyzer: ProductAnalyzer
 
-      # Stop pipeline on first error (default)
-      stop_on_error true
+  # Stop pipeline on first error (default)
+  stop_on_error true
 
-      # Or continue despite errors
-      # stop_on_error false
-    end
-  end
+  # Or continue despite errors
+  # stop_on_error false
 end
 
-result = LLM::Image::ResilientPipeline.call(prompt: "Test")
+result = Images::ResilientPipeline.call(prompt: "Test")
 
 if result.partial?
   # Some steps succeeded, some failed
@@ -2000,33 +1697,21 @@ end
 ### Caching
 
 ```ruby
-module LLM
-  module Image
-    class CachedPipeline < ApplicationImagePipeline
-      step :generate, generator: ProductGenerator
-      step :upscale, upscaler: PhotoUpscaler
+class CachedPipeline < ApplicationImagePipeline
+  step :generate, generator: ProductGenerator
+  step :upscale, upscaler: PhotoUpscaler
 
-      cache_for 1.hour
-
-      # Version bump invalidates cache
-      version "2.0"
-    end
-  end
+  cache_for 1.hour
 end
 ```
 
 ### Metadata
 
 ```ruby
-module LLM
-  module Image
-    class DocumentedPipeline < ApplicationImagePipeline
-      step :generate, generator: ProductGenerator
+class DocumentedPipeline < ApplicationImagePipeline
+  step :generate, generator: ProductGenerator
 
-      description "Generates professional product images"
-      version "1.0"
-    end
-  end
+  description "Generates professional product images"
 end
 ```
 
@@ -2035,7 +1720,7 @@ end
 The result object provides access to all step results:
 
 ```ruby
-result = LLM::Image::MyPipeline.call(prompt: "Test")
+result = Images::MyPipeline.call(prompt: "Test")
 
 # Status
 result.success?              # true if all steps succeeded
@@ -2084,28 +1769,23 @@ result.to_cache              # Cacheable format
 ### E-commerce Product Pipeline
 
 ```ruby
-module LLM
-  module Image
-    class EcommercePipeline < ApplicationImagePipeline
-      # Generate professional product photo
-      step :generate, generator: ProductPhotoGenerator
+class EcommercePipeline < ApplicationImagePipeline
+  # Generate professional product photo
+  step :generate, generator: ProductPhotoGenerator
 
-      # Upscale for high resolution
-      step :upscale, upscaler: PhotoUpscaler, scale: 2
+  # Upscale for high resolution
+  step :upscale, upscaler: PhotoUpscaler, scale: 2
 
-      # Remove background for transparent cutout
-      step :remove_bg, remover: ProductBackgroundRemover
+  # Remove background for transparent cutout
+  step :remove_bg, remover: ProductBackgroundRemover
 
-      # Analyze for auto-tagging
-      step :analyze, analyzer: ProductAnalyzer
+  # Analyze for auto-tagging
+  step :analyze, analyzer: ProductAnalyzer
 
-      description "Complete e-commerce product image workflow"
-      version "1.0"
-    end
-  end
+  description "Complete e-commerce product image workflow"
 end
 
-result = LLM::Image::EcommercePipeline.call(
+result = Images::EcommercePipeline.call(
   prompt: "Professional photo of wireless headphones",
   tenant: current_store
 )
@@ -2127,32 +1807,27 @@ end
 ### Content Moderation Pipeline
 
 ```ruby
-module LLM
-  module Image
-    class ModerationPipeline < ApplicationImagePipeline
-      # Analyze uploaded content
-      step :analyze, analyzer: ContentModerationAnalyzer
+class ModerationPipeline < ApplicationImagePipeline
+  # Analyze uploaded content
+  step :analyze, analyzer: ContentModerationAnalyzer
 
-      description "Content safety analysis"
-      version "1.0"
+  description "Content safety analysis"
 
-      after_pipeline :log_moderation_result
+  after_pipeline :log_moderation_result
 
-      private
+  private
 
-      def log_moderation_result(result)
-        if result.analysis&.success?
-          Rails.logger.info(
-            "[Moderation] safe=#{result.analysis.safe?}, " \
-            "tags=#{result.analysis.tags.join(', ')}"
-          )
-        end
-      end
+  def log_moderation_result(result)
+    if result.analysis&.success?
+      Rails.logger.info(
+        "[Moderation] safe=#{result.analysis.safe?}, " \
+        "tags=#{result.analysis.tags.join(', ')}"
+      )
     end
   end
 end
 
-result = LLM::Image::ModerationPipeline.call(image: uploaded_file.path)
+result = Images::ModerationPipeline.call(image: uploaded_file.path)
 
 if result.analysis&.safe?
   save_to_storage(uploaded_file)
@@ -2164,31 +1839,26 @@ end
 ### Marketing Asset Pipeline
 
 ```ruby
-module LLM
-  module Image
-    class MarketingPipeline < ApplicationImagePipeline
-      step :generate, generator: MarketingImageGenerator, size: "1792x1024"
-      step :upscale, upscaler: PhotoUpscaler, scale: 2
+class MarketingPipeline < ApplicationImagePipeline
+  step :generate, generator: MarketingImageGenerator, size: "1792x1024"
+  step :upscale, upscaler: PhotoUpscaler, scale: 2
 
-      cache_for 1.day
-      description "High-quality marketing asset generation"
-      version "1.0"
+  cache_for 1.day
+  description "High-quality marketing asset generation"
 
-      before_pipeline :validate_prompt
+  before_pipeline :validate_prompt
 
-      private
+  private
 
-      def validate_prompt
-        prompt = context[:prompt]
-        raise ArgumentError, "Prompt required" if prompt.blank?
-        raise ArgumentError, "Prompt too short" if prompt.length < 10
-      end
-    end
+  def validate_prompt
+    prompt = context[:prompt]
+    raise ArgumentError, "Prompt required" if prompt.blank?
+    raise ArgumentError, "Prompt too short" if prompt.length < 10
   end
 end
 
 # Generate hero images for campaigns
-result = LLM::Image::MarketingPipeline.call(
+result = Images::MarketingPipeline.call(
   prompt: "Modern tech startup team collaborating in bright office",
   tenant: current_organization
 )
@@ -2202,35 +1872,31 @@ campaign.hero_image.attach(
 ### Conditional Quality Pipeline
 
 ```ruby
-module LLM
-  module Image
-    class QualityPipeline < ApplicationImagePipeline
-      step :generate, generator: ProductGenerator
+class QualityPipeline < ApplicationImagePipeline
+  step :generate, generator: ProductGenerator
 
-      # Premium tier gets upscaling
-      step :upscale, upscaler: PhotoUpscaler, scale: 4,
-           if: ->(ctx) { ctx[:tier] == :premium }
+  # Premium tier gets upscaling
+  step :upscale, upscaler: PhotoUpscaler, scale: 4,
+       if: ->(ctx) { ctx[:tier] == :premium }
 
-      # Enterprise tier gets background removal
-      step :remove_bg, remover: BackgroundRemover,
-           if: ->(ctx) { ctx[:tier] == :enterprise }
+  # Enterprise tier gets background removal
+  step :remove_bg, remover: BackgroundRemover,
+       if: ->(ctx) { ctx[:tier] == :enterprise }
 
-      # Everyone gets analysis
-      step :analyze, analyzer: ProductAnalyzer
-    end
-  end
+  # Everyone gets analysis
+  step :analyze, analyzer: ProductAnalyzer
 end
 
 # Basic tier - just generate + analyze
-result = LLM::Image::QualityPipeline.call(prompt: "Product", tier: :basic)
+result = Images::QualityPipeline.call(prompt: "Product", tier: :basic)
 result.step_count  # 2
 
 # Premium tier - generate + upscale + analyze
-result = LLM::Image::QualityPipeline.call(prompt: "Product", tier: :premium)
+result = Images::QualityPipeline.call(prompt: "Product", tier: :premium)
 result.step_count  # 3
 
 # Enterprise tier - all steps
-result = LLM::Image::QualityPipeline.call(prompt: "Product", tier: :enterprise)
+result = Images::QualityPipeline.call(prompt: "Product", tier: :enterprise)
 result.step_count  # 4
 ```
 

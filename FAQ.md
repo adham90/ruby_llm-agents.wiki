@@ -11,7 +11,6 @@ RubyLLM::Agents is a Rails engine for building, managing, and monitoring LLM-pow
 - Automatic execution tracking
 - Cost analytics and budget controls
 - Reliability features (retries, fallbacks, circuit breakers)
-- Workflow orchestration
 - Real-time dashboard
 
 ### How is it different from LangChain?
@@ -65,10 +64,8 @@ end
 ### How do I enable caching?
 
 ```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    cache 1.hour  # Cache for 1 hour
-  end
+class MyAgent < ApplicationAgent
+  cache 1.hour  # Cache for 1 hour
 end
 ```
 
@@ -87,7 +84,7 @@ config.dashboard_auth = ->(controller) {
 ### How do I call an agent?
 
 ```ruby
-result = LLM::MyAgent.call(query: "test")
+result = MyAgent.call(query: "test")
 result.content      # The response
 result.total_cost   # Cost in USD
 ```
@@ -95,13 +92,11 @@ result.total_cost   # Cost in USD
 ### How do I use streaming?
 
 ```ruby
-module LLM
-  class StreamingAgent < ApplicationAgent
-    streaming true
-  end
+class StreamingAgent < ApplicationAgent
+  streaming true
 end
 
-LLM::StreamingAgent.call(prompt: "Write a story") do |chunk|
+StreamingAgent.call(prompt: "Write a story") do |chunk|
   print chunk
 end
 ```
@@ -109,7 +104,7 @@ end
 ### How do I send images to an agent?
 
 ```ruby
-result = LLM::VisionAgent.call(
+result = VisionAgent.call(
   question: "Describe this image",
   with: "photo.jpg"
 )
@@ -129,7 +124,7 @@ end
 ### How do I debug an agent?
 
 ```ruby
-result = LLM::MyAgent.call(query: "test", dry_run: true)
+result = MyAgent.call(query: "test", dry_run: true)
 # Shows prompts without making API call
 ```
 
@@ -233,18 +228,9 @@ After 10 errors in 60 seconds, requests are blocked for 5 minutes.
 By default:
 - Agent type, model, status
 - Token counts, costs, duration
-- Parameters (redacted)
+- Parameters
 - Prompts (optional)
 - Responses (optional)
-
-### How do I redact sensitive data?
-
-```ruby
-config.redaction = {
-  fields: %w[ssn credit_card],
-  patterns: [/\d{3}-\d{2}-\d{4}/]
-}
-```
 
 ### How do I disable prompt storage?
 
@@ -263,38 +249,22 @@ Run cleanup regularly to delete old data.
 
 ---
 
-## Workflows
+## Chaining Agents
 
-### How do I chain agents?
+### How do I chain agents together?
 
-```ruby
-workflow = RubyLLM::Agents::Workflow.pipeline(
-  Agent1, Agent2, Agent3
-)
-result = workflow.call(input: data)
-```
-
-### How do I run agents in parallel?
+Compose agents by calling one from another's result:
 
 ```ruby
-workflow = RubyLLM::Agents::Workflow.parallel(
-  a: AgentA,
-  b: AgentB
-)
-result = workflow.call(input: data)
-```
-
-### How do I route to different agents?
-
-```ruby
-workflow = RubyLLM::Agents::Workflow.router(
-  classifier: IntentClassifier,
-  routes: {
-    "support" => SupportAgent,
-    "sales" => SalesAgent
-  }
+# Sequential composition
+intent_result = IntentAgent.call(query: user_input)
+response_result = ResponseAgent.call(
+  query: user_input,
+  intent: intent_result.content[:intent]
 )
 ```
+
+For complex orchestration patterns (pipelines, parallel execution, routing), use a dedicated workflow library like Temporal or Sidekiq.
 
 ---
 

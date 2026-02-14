@@ -45,18 +45,12 @@ config.budgets = {
 ### 5. Alerts
 
 ```ruby
-config.alerts = {
-  on_events: [:budget_hard_cap, :breaker_open],
-  slack_webhook_url: ENV['SLACK_WEBHOOK_URL']
-}
-```
-
-### 6. PII Redaction
-
-```ruby
-config.redaction = {
-  fields: %w[ssn credit_card email phone],
-  patterns: [/\b\d{3}-\d{2}-\d{4}\b/]
+config.on_alert = ->(event, payload) {
+  case event
+  when :budget_hard_cap, :breaker_open
+    PagerDuty.trigger(summary: "Alert: #{event}")
+    Slack::Notifier.new(ENV['SLACK_WEBHOOK']).ping("#{event}: #{payload[:agent_type]}")
+  end
 }
 ```
 
@@ -79,13 +73,6 @@ RubyLLM::Agents.configure do |config|
   config.persist_prompts = true
   config.persist_responses = true
 
-  # Security
-  config.redaction = {
-    fields: %w[password token api_key ssn credit_card],
-    patterns: [/\b\d{3}-\d{2}-\d{4}\b/],
-    placeholder: "[REDACTED]"
-  }
-
   # Cost Control
   config.budgets = {
     global_daily: 500.0,
@@ -102,15 +89,13 @@ RubyLLM::Agents.configure do |config|
   config.anomaly_duration_threshold = 30_000
 
   # Alerts
-  config.alerts = {
-    on_events: [
-      :budget_soft_cap,
-      :budget_hard_cap,
-      :breaker_open,
-      :anomaly_cost
-    ],
-    slack_webhook_url: ENV['SLACK_WEBHOOK_URL'],
-    webhook_url: ENV['ALERT_WEBHOOK_URL']
+  config.on_alert = ->(event, payload) {
+    case event
+    when :budget_hard_cap, :breaker_open
+      PagerDuty.trigger(summary: "Critical: #{event}", details: payload)
+    when :budget_soft_cap, :agent_anomaly
+      Slack::Notifier.new(ENV['SLACK_WEBHOOK']).ping("Warning: #{event}")
+    end
   }
 
   # Dashboard
@@ -192,7 +177,7 @@ Pre-populate cache for common queries:
 namespace :llm do
   task warm_cache: :environment do
     CommonQueries.each do |query|
-      LLM::SearchAgent.call(query: query)
+      SearchAgent.call(query: query)
     end
   end
 end
@@ -204,15 +189,13 @@ end
 
 ```ruby
 # Add to agents for APM integration
-module LLM
-  class ApplicationAgent < RubyLLM::Agents::Base
-    def call
-      NewRelic::Agent::Tracer.in_transaction(
-        name: "LLM/#{self.class.name}",
-        category: :task
-      ) do
-        super
-      end
+class ApplicationAgent < RubyLLM::Agents::Base
+  def call
+    NewRelic::Agent::Tracer.in_transaction(
+      name: "LLM/#{self.class.name}",
+      category: :task
+    ) do
+      super
     end
   end
 end
@@ -236,7 +219,7 @@ end
 class HealthController < ApplicationController
   def llm
     # Check LLM connectivity
-    result = LLM::HealthCheckAgent.call(message: "ping", timeout: 5)
+    result = HealthCheckAgent.call(message: "ping", timeout: 5)
 
     if result.success?
       render json: { status: "ok", latency_ms: result.duration_ms }
@@ -289,12 +272,10 @@ spec:
 Configure retry behavior for rate limits:
 
 ```ruby
-module LLM
-  class ProductionAgent < ApplicationAgent
-    retries max: 5, backoff: :exponential, max_delay: 60.0
-    fallback_models "gpt-4o-mini", "claude-3-haiku"
-    circuit_breaker errors: 10, within: 60, cooldown: 300
-  end
+class ProductionAgent < ApplicationAgent
+  retries max: 5, backoff: :exponential, max_delay: 60.0
+  fallback_models "gpt-4o-mini", "claude-3-haiku"
+  circuit_breaker errors: 10, within: 60, cooldown: 300
 end
 ```
 
@@ -349,7 +330,6 @@ end
 
 - [ ] Dashboard requires authentication
 - [ ] API keys in environment variables (not code)
-- [ ] PII redaction configured
 - [ ] HTTPS enforced
 - [ ] Rate limiting in place
 - [ ] Budget limits set
@@ -372,11 +352,9 @@ pg_dump -t ruby_llm_agents_executions > backup.sql
 Configure multiple providers:
 
 ```ruby
-module LLM
-  class CriticalAgent < ApplicationAgent
-    model "gpt-4o"
-    fallback_models "claude-3-5-sonnet", "gemini-2.0-flash"
-  end
+class CriticalAgent < ApplicationAgent
+  model "gpt-4o"
+  fallback_models "claude-3-5-sonnet", "gemini-2.0-flash"
 end
 ```
 

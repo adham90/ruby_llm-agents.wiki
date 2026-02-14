@@ -24,14 +24,6 @@ Set response randomness (0.0-2.0).
 temperature 0.7
 ```
 
-#### `.version(string)`
-
-Set version for cache invalidation.
-
-```ruby
-version "1.0"
-```
-
 #### `.timeout(seconds)`
 
 Set request timeout.
@@ -175,12 +167,12 @@ def process_response(response)
 end
 ```
 
-#### `#execution_metadata` (private)
+#### `#metadata` (private)
 
 Override to add custom metadata.
 
 ```ruby
-def execution_metadata
+def metadata
   { user_id: user_id }
 end
 ```
@@ -301,7 +293,6 @@ ActiveRecord model for execution records.
 # Agent/Model
 .by_agent("AgentName")
 .by_model("gpt-4o")
-.by_version("1.0")
 
 # Performance
 .expensive(threshold)
@@ -334,8 +325,8 @@ execution.error_message   # Text
 execution.error_class     # String
 execution.metadata        # Hash (JSONB)
 execution.streaming       # Boolean
-execution.time_to_first_token_ms # Integer
-execution.attempts        # Array (JSONB)
+execution.time_to_first_token_ms # Integer (from metadata JSON)
+execution.attempts        # Array (JSONB, from execution_details)
 execution.chosen_model_id # String
 execution.finish_reason   # String
 execution.created_at      # DateTime
@@ -349,65 +340,11 @@ Execution.daily_report
 Execution.cost_by_agent(period: :today)
 Execution.cost_by_model(period: :this_week)
 Execution.stats_for("AgentName", period: :today)
-Execution.compare_versions("Agent", "1.0", "2.0")
 Execution.trend_analysis(agent_type: "Agent", days: 7)
 
 # Analytics
 Execution.streaming_rate
 Execution.avg_time_to_first_token
-```
-
----
-
-## RubyLLM::Agents::Workflow
-
-Workflow orchestration.
-
-### Pipeline
-
-```ruby
-workflow = RubyLLM::Agents::Workflow.pipeline(
-  Agent1,
-  Agent2,
-  Agent3,
-  timeout: 60,
-  max_cost: 1.00,
-  before_step: { Agent2 => ->(prev, ctx) { ... } },
-  on_step_failure: :skip  # or :abort
-)
-
-result = workflow.call(input: data)
-```
-
-### Parallel
-
-```ruby
-workflow = RubyLLM::Agents::Workflow.parallel(
-  branch1: Agent1,
-  branch2: Agent2,
-  timeout: 30,
-  fail_fast: true,
-  aggregate: ->(results) { ... }
-)
-
-result = workflow.call(input: data)
-```
-
-### Router
-
-```ruby
-workflow = RubyLLM::Agents::Workflow.router(
-  classifier: ClassifierAgent,
-  routes: {
-    "route1" => Agent1,
-    "route2" => Agent2
-  },
-  default: DefaultAgent,
-  classification_field: :intent,
-  confidence_threshold: 0.8
-)
-
-result = workflow.call(input: data)
 ```
 
 ---
@@ -485,16 +422,8 @@ RubyLLM::Agents.configure do |config|
   }
 
   # Alerts
-  config.alerts = {
-    on_events: [:budget_hard_cap],
-    slack_webhook_url: "..."
-  }
-
-  # Redaction
-  config.redaction = {
-    fields: %w[password],
-    patterns: [/.../],
-    placeholder: "[REDACTED]"
+  config.on_alert = ->(event, payload) {
+    # Handle alerts (Slack, PagerDuty, etc.)
   }
 end
 ```

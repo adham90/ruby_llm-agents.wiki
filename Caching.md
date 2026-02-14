@@ -7,16 +7,14 @@ Cache LLM responses to reduce costs and latency for repeated requests.
 ### Per-Agent
 
 ```ruby
-module LLM
-  class CachedAgent < ApplicationAgent
-    model "gpt-4o"
-    cache 1.hour  # Cache responses for 1 hour
+class CachedAgent < ApplicationAgent
+  model "gpt-4o"
+  cache 1.hour  # Cache responses for 1 hour
 
-    param :query, required: true
+  param :query, required: true
 
-    def user_prompt
-      query
-    end
+  def user_prompt
+    query
   end
 end
 ```
@@ -31,11 +29,25 @@ cache 1.day
 cache 1.week
 ```
 
+## How Cache Invalidation Works
+
+Cache keys are **content-based** - they're automatically generated from a hash of your prompts and parameters. This means:
+
+- **Automatic invalidation**: When you change your system prompt, user prompt, or parameters, the cache key changes automatically
+- **No manual version bumping**: You don't need to remember to update a version number when changing prompts
+- **Reliable**: The cache key reflects the actual content being sent to the LLM
+
+To manually clear caches, use Rails cache clearing:
+```ruby
+Rails.cache.clear  # Clear all caches
+```
+
+Or use a cache namespace in your configuration for more granular control.
+
 ## How Caching Works
 
 1. Cache key is generated from:
    - Agent class name
-   - Agent version
    - All parameters
    - System prompt
    - User prompt
@@ -51,17 +63,15 @@ cache 1.week
 All parameters are included in the cache key:
 
 ```ruby
-module LLM
-  class SearchAgent < ApplicationAgent
-    cache 1.hour
-    param :query, required: true
-    param :limit, default: 10
-  end
+class SearchAgent < ApplicationAgent
+  cache 1.hour
+  param :query, required: true
+  param :limit, default: 10
 end
 
 # These produce DIFFERENT cache keys
-LLM::SearchAgent.call(query: "test", limit: 10)
-LLM::SearchAgent.call(query: "test", limit: 20)
+SearchAgent.call(query: "test", limit: 10)
+SearchAgent.call(query: "test", limit: 20)
 ```
 
 ### Custom Cache Keys
@@ -69,45 +79,22 @@ LLM::SearchAgent.call(query: "test", limit: 20)
 Override `cache_key_data` to control what affects caching:
 
 ```ruby
-module LLM
-  class SearchAgent < ApplicationAgent
-    cache 1.hour
-    param :query, required: true
-    param :limit, default: 10
-    param :request_id  # Should NOT affect caching
+class SearchAgent < ApplicationAgent
+  cache 1.hour
+  param :query, required: true
+  param :limit, default: 10
+  param :request_id  # Should NOT affect caching
 
-    def cache_key_data
-      # Only query and limit affect the cache key
-      { query: query, limit: limit }
-      # request_id is excluded
-    end
+  def cache_key_data
+    # Only query and limit affect the cache key
+    { query: query, limit: limit }
+    # request_id is excluded
   end
 end
 
 # These now use the SAME cache (request_id ignored)
-LLM::SearchAgent.call(query: "test", limit: 10, request_id: "abc")
-LLM::SearchAgent.call(query: "test", limit: 10, request_id: "xyz")
-```
-
-## Version-Based Invalidation
-
-Change the version to invalidate all cached responses:
-
-```ruby
-module LLM
-  class MyAgent < ApplicationAgent
-    version "1.0"  # Current cache
-    cache 1.day
-  end
-end
-
-# After updating prompts, bump the version
-module LLM
-  class MyAgent < ApplicationAgent
-    version "1.1"  # New version = new cache keys
-    cache 1.day
-  end
-end
+SearchAgent.call(query: "test", limit: 10, request_id: "abc")
+SearchAgent.call(query: "test", limit: 10, request_id: "xyz")
 ```
 
 ## Bypassing Cache
@@ -116,13 +103,13 @@ end
 
 ```ruby
 # Force a fresh API call
-result = LLM::MyAgent.call(query: "test", skip_cache: true)
+result = MyAgent.call(query: "test", skip_cache: true)
 ```
 
 ### Check if Result Was Cached
 
 ```ruby
-result = LLM::MyAgent.call(query: "test")
+result = MyAgent.call(query: "test")
 result.cached?  # => true/false (if available)
 ```
 
@@ -169,16 +156,13 @@ config.cache_store = ActiveSupport::Cache::FileStore.new(
 High TTL for stable, factual responses:
 
 ```ruby
-module LLM
-  class FactAgent < ApplicationAgent
-    version "1.0"
-    cache 1.week  # Facts don't change often
+class FactAgent < ApplicationAgent
+  cache 1.week  # Facts don't change often
 
-    param :topic, required: true
+  param :topic, required: true
 
-    def user_prompt
-      "Explain: #{topic}"
-    end
+  def user_prompt
+    "Explain: #{topic}"
   end
 end
 ```
@@ -188,15 +172,13 @@ end
 Include user context in cache key:
 
 ```ruby
-module LLM
-  class PersonalizedAgent < ApplicationAgent
-    cache 1.hour
-    param :query, required: true
-    param :user_id, required: true
+class PersonalizedAgent < ApplicationAgent
+  cache 1.hour
+  param :query, required: true
+  param :user_id, required: true
 
-    def cache_key_data
-      { query: query, user_id: user_id }
-    end
+  def cache_key_data
+    { query: query, user_id: user_id }
   end
 end
 ```
@@ -206,16 +188,14 @@ end
 Short TTL or no caching:
 
 ```ruby
-module LLM
-  class NewsAgent < ApplicationAgent
-    # No caching - always fetch fresh
-    param :topic, required: true
-  end
+class NewsAgent < ApplicationAgent
+  # No caching - always fetch fresh
+  param :topic, required: true
+end
 
-  # Or very short cache
-  class WeatherAgent < ApplicationAgent
-    cache 15.minutes
-  end
+# Or very short cache
+class WeatherAgent < ApplicationAgent
+  cache 15.minutes
 end
 ```
 
@@ -224,15 +204,13 @@ end
 **Important:** Streaming responses are never cached.
 
 ```ruby
-module LLM
-  class StreamingAgent < ApplicationAgent
-    streaming true
-    cache 1.hour  # Ignored when streaming
-  end
+class StreamingAgent < ApplicationAgent
+  streaming true
+  cache 1.hour  # Ignored when streaming
 end
 
 # This will always make an API call
-LLM::StreamingAgent.call(prompt: "test") do |chunk|
+StreamingAgent.call(prompt: "test") do |chunk|
   print chunk
 end
 ```
@@ -247,7 +225,7 @@ cache_hits = 0
 cache_misses = 0
 
 # Wrap agent calls
-result = LLM::MyAgent.call(query: query)
+result = MyAgent.call(query: query)
 if result.cached?
   cache_hits += 1
 else
@@ -283,22 +261,18 @@ rails tmp:cache:clear
 ### Cache Deterministic Responses
 
 ```ruby
-module LLM
-  class ClassifierAgent < ApplicationAgent
-    temperature 0.0  # Deterministic
-    cache 1.day      # Safe to cache
-  end
+class ClassifierAgent < ApplicationAgent
+  temperature 0.0  # Deterministic
+  cache 1.day      # Safe to cache
 end
 ```
 
 ### Be Careful with High Temperature
 
 ```ruby
-module LLM
-  class CreativeAgent < ApplicationAgent
-    temperature 1.0  # Non-deterministic
-    cache 30.minutes # Short cache or no cache
-  end
+class CreativeAgent < ApplicationAgent
+  temperature 1.0  # Non-deterministic
+  cache 30.minutes # Short cache or no cache
 end
 ```
 
@@ -341,21 +315,16 @@ Rails.cache.instance_variable_get(:@data).size
 
 3. Verify cache key is consistent:
    ```ruby
-   result = LLM::MyAgent.call(query: "test", dry_run: true)
+   result = MyAgent.call(query: "test", dry_run: true)
    # Check parameters in output
    ```
 
 ### Stale Responses
 
-1. Bump the version:
-   ```ruby
-   version "2.0"  # Invalidates all caches
-   ```
-
-2. Clear cache manually:
-   ```ruby
-   Rails.cache.clear
-   ```
+Clear cache manually:
+```ruby
+Rails.cache.clear
+```
 
 ## Related Pages
 
