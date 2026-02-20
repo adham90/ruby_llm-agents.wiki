@@ -231,7 +231,11 @@ class MyNarrator < ApplicationSpeaker
 
   # Audio settings
   speed 1.0                     # Speech speed (0.25-4.0 for OpenAI)
-  output_format :mp3            # :mp3, :wav, :ogg, :flac
+  output_format :mp3            # :mp3, :wav, :opus, :pcm, :alaw, :ulaw
+  # Or use ElevenLabs native format strings directly:
+  # output_format "mp3_44100_192"  # High-bitrate MP3
+  # output_format "opus_48000_64"  # Low-latency Opus
+  # output_format "pcm_16000"      # Telephony PCM
 
   # Streaming
   streaming true                # Enable streaming mode
@@ -391,6 +395,21 @@ RubyLLM::Agents.configure do |config|
   config.default_tts_model = "tts-1"
   config.default_tts_voice = "nova"
   config.track_speech = true
+
+  # ElevenLabs (required for :elevenlabs provider)
+  config.elevenlabs_api_key = ENV["ELEVENLABS_API_KEY"]
+  config.elevenlabs_api_base = "https://api.elevenlabs.io"  # optional, default
+
+  # ElevenLabs dynamic pricing (fetches model data from /v1/models API)
+  config.elevenlabs_base_cost_per_1k = 0.30  # Base cost × model multiplier (default: $0.30 Pro overage)
+  config.elevenlabs_models_cache_ttl = 21_600  # Cache TTL in seconds (default: 6 hours)
+
+  # TTS pricing overrides (per 1K characters) — takes priority over API pricing
+  config.tts_model_pricing = {
+    "eleven_v3" => 0.24,        # custom rate
+    "custom-model" => 0.10
+  }
+  config.default_tts_cost = 0.015  # fallback for unknown models
 end
 ```
 
@@ -406,10 +425,20 @@ end
 
 #### TTS Models
 
-| Provider | Models | Voices |
-|----------|--------|--------|
-| OpenAI | `tts-1`, `tts-1-hd` | alloy, echo, fable, nova, onyx, shimmer |
-| ElevenLabs | `eleven_monolingual_v1`, `eleven_multilingual_v2` | Various voice IDs |
+| Provider | Model | Generation | Notes |
+|----------|-------|------------|-------|
+| OpenAI | `tts-1` | — | Standard quality, low latency |
+| OpenAI | `tts-1-hd` | — | HD quality |
+| ElevenLabs | `eleven_monolingual_v1` | v1 | English only (deprecated) |
+| ElevenLabs | `eleven_multilingual_v1` | v1 | Multi-language (deprecated) |
+| ElevenLabs | `eleven_multilingual_v2` | v2 | 29 languages, emotionally-aware |
+| ElevenLabs | `eleven_turbo_v2` | v2 | English, balanced speed/quality |
+| ElevenLabs | `eleven_flash_v2` | v2 | English, ultra-low latency (~75ms) |
+| ElevenLabs | `eleven_turbo_v2_5` | v2.5 | 32 languages, balanced |
+| ElevenLabs | `eleven_flash_v2_5` | v2.5 | 32 languages, low latency |
+| ElevenLabs | `eleven_v3` | v3 | 70+ languages, most expressive |
+
+**OpenAI voices:** alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer
 
 ---
 
@@ -417,23 +446,81 @@ end
 
 ### Transcription Costs
 
-| Model | Price |
+Transcription pricing is resolved automatically via the [multi-source pricing cascade](Pricing). The system checks user config, the RubyLLM gem, LiteLLM, Portkey AI, and other sources to find the best available price.
+
+| Model | Typical Price |
 |-------|-------|
-| whisper-1 | $0.006 / minute |
+| whisper-1 | ~$0.006 / minute |
 | gpt-4o-transcribe | ~$0.01 / minute |
 | gpt-4o-mini-transcribe | ~$0.005 / minute |
 
-Transcription costs are calculated based on audio duration.
+Costs are calculated based on audio duration. Override pricing for any model:
+
+```ruby
+RubyLLM::Agents.configure do |c|
+  c.transcription_model_pricing = {
+    "whisper-1" => 0.006,
+    "custom-model" => 0.05
+  }
+end
+```
+
+See [Pricing](Pricing) for full details on sources, caching, and debugging.
 
 ### TTS Costs
 
-| Provider | Model | Price |
-|----------|-------|-------|
-| OpenAI | tts-1 | $0.015 / 1K chars |
-| OpenAI | tts-1-hd | $0.030 / 1K chars |
-| ElevenLabs | Standard | $0.30 / 1K chars |
+TTS costs use a 4-tier pricing cascade:
 
-TTS costs are calculated based on character count.
+1. **LiteLLM JSON** (auto-updating) — checked first for any model
+2. **`config.tts_model_pricing`** — user overrides per model
+3. **ElevenLabs API** — fetches `character_cost_multiplier` from `/v1/models` × `elevenlabs_base_cost_per_1k`
+4. **Hardcoded fallbacks** — last resort if API is unreachable
+
+| Provider | Model | Price / 1K chars | Multiplier |
+|----------|-------|-----------------|------------|
+| OpenAI | tts-1 | $0.015 | — |
+| OpenAI | tts-1-hd | $0.030 | — |
+| ElevenLabs | eleven_flash_v2, eleven_flash_v2_5 | $0.15 | 0.5× |
+| ElevenLabs | eleven_turbo_v2, eleven_turbo_v2_5 | $0.15 | 0.5× |
+| ElevenLabs | eleven_multilingual_v2 | $0.30 | 1.0× |
+| ElevenLabs | eleven_v3 | $0.30 | 1.0× |
+| ElevenLabs | v1 models (deprecated) | $0.30 | 1.0× |
+
+ElevenLabs prices are dynamically calculated: `elevenlabs_base_cost_per_1k × character_cost_multiplier`. The default base rate ($0.30) matches the Pro plan overage rate. Users on different plans can override:
+
+```ruby
+# Starter plan
+config.elevenlabs_base_cost_per_1k = 0.30
+
+# Or override specific models directly
+config.tts_model_pricing = { "eleven_v3" => 0.24 }
+```
+
+### ElevenLabs Output Formats
+
+ElevenLabs supports 28+ native output format strings. Use simple symbols for convenience or native strings for precise control:
+
+```ruby
+# Simple symbols (convenience mapping)
+MyNarrator.call(text: "Hello", format: :mp3)    # → mp3_44100_128
+MyNarrator.call(text: "Hello", format: :wav)    # → wav_44100
+MyNarrator.call(text: "Hello", format: :opus)   # → opus_48000_128
+MyNarrator.call(text: "Hello", format: :pcm)    # → pcm_24000
+
+# Native format strings (precise control)
+MyNarrator.call(text: "Hello", format: "mp3_44100_192")  # High-bitrate MP3
+MyNarrator.call(text: "Hello", format: "pcm_16000")      # Telephony PCM
+MyNarrator.call(text: "Hello", format: "opus_48000_64")   # Low-bitrate Opus
+MyNarrator.call(text: "Hello", format: "wav_22050")       # Low sample rate WAV
+```
+
+### ElevenLabs Model Validation
+
+Speaker automatically validates ElevenLabs models before making API calls:
+
+- **Non-TTS models** (e.g., `eleven_english_sts_v2`) → raises `ConfigurationError`
+- **Text exceeding max characters** → logs a warning (does not block)
+- **Unsupported voice settings** (e.g., `style` on `eleven_v3`) → logs a warning
 
 ---
 

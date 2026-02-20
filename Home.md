@@ -20,14 +20,18 @@ Welcome to the official documentation for **RubyLLM::Agents**, a production-read
 - **[Result Object](Result-Object)** - Access execution metadata
 
 ### Features
-- **[Tools](Tools)** - Enable agents to call external functions
+- **[Tools](Tools)** - Enable agents to call external functions and use other agents as tools
 - **[Streaming](Streaming)** - Real-time response streaming
 - **[Thinking](Thinking)** - Extended reasoning and chain-of-thought
 - **[Attachments](Attachments)** - Vision and multimodal support
 - **[Caching](Caching)** - Response caching with TTL
 - **[Execution Tracking](Execution-Tracking)** - Automatic logging and analytics
+- **[Querying Executions](Querying-Executions)** - Query execution history from agent classes
+- **[ActiveSupport Notifications](ActiveSupport-Notifications)** - Real-time instrumentation events
+- **[Custom Middleware](Custom-Middleware)** - Inject custom middleware into the pipeline
 
 ### Specialized Capabilities
+- **[Routing](Routing)** - Message classification and routing
 - **[Embeddings](Embeddings)** - Text-to-vector embeddings
 - **[Audio](Audio)** - Transcription (speech-to-text) and TTS (text-to-speech)
 - **[Image Operations](Image-Generation)** - Generation, analysis, editing, pipelines
@@ -45,6 +49,7 @@ Welcome to the official documentation for **RubyLLM::Agents**, a production-read
 
 #### Governance
 - **[Budget Controls](Budget-Controls)** - Spending limits
+- **[Pricing](Pricing)** - Multi-source pricing cascade
 - **[Multi-Tenancy](Multi-Tenancy)** - Per-tenant isolation and budgets
 - **[Alerts](Alerts)** - Notifications and webhooks
 

@@ -281,6 +281,24 @@ gem 'async', '~> 2.0'
 
 See [Async/Fiber](Async-Fiber) for details.
 
+### Custom Middleware
+
+Inject custom middleware into the execution pipeline for all agents:
+
+```ruby
+config.use_middleware AuditMiddleware
+config.use_middleware RateLimitMiddleware, before: RubyLLM::Agents::Pipeline::Middleware::Cache
+config.use_middleware TracingMiddleware, after: RubyLLM::Agents::Pipeline::Middleware::Tenant
+```
+
+Clear all registered middleware:
+
+```ruby
+config.clear_middleware!
+```
+
+See [Custom Middleware](Custom-Middleware) for writing middleware, per-agent registration, and examples.
+
 ## Environment-Specific Configuration
 
 ```ruby
@@ -340,6 +358,16 @@ end
 | `default_tts_model` | String | `"tts-1"` | Default TTS model |
 | `default_tts_voice` | String | `"nova"` | Default TTS voice |
 | `track_speech` | Boolean | `true` | Track TTS executions |
+| `elevenlabs_api_key` | String | `nil` | ElevenLabs API key (required for `:elevenlabs` provider) |
+| `elevenlabs_api_base` | String | `"https://api.elevenlabs.io"` | ElevenLabs API base URL |
+| `tts_model_pricing` | Hash | `{}` | Custom TTS pricing overrides per 1K characters |
+| `default_tts_cost` | Float | `0.015` | Fallback cost per 1K characters for unknown models |
+| `transcription_model_pricing` | Hash | `{}` | Custom transcription pricing overrides per minute |
+| `pricing_cache_ttl` | Integer | `86400` | Multi-source pricing cache TTL in seconds (24h) |
+| `portkey_pricing_enabled` | Boolean | `true` | Enable Portkey AI as pricing source |
+| `openrouter_pricing_enabled` | Boolean | `true` | Enable OpenRouter as pricing source |
+| `helicone_pricing_enabled` | Boolean | `true` | Enable Helicone as pricing source |
+| `llmpricing_enabled` | Boolean | `true` | Enable LLM Pricing AI as pricing source |
 | `async_logging` | Boolean | `true` | Log executions via background job |
 | `retention_period` | Duration | `30.days` | Execution record retention |
 | `cache_store` | Cache | `Rails.cache` | Custom cache store |
@@ -412,4 +440,5 @@ end
 - [Multi-Tenancy](Multi-Tenancy) - Tenant isolation
 - [Async/Fiber](Async-Fiber) - Concurrent execution
 - [Dashboard](Dashboard) - Monitoring UI
+- [Custom Middleware](Custom-Middleware) - Pipeline middleware injection
 - [Migration](Migration) - Upgrading between versions
